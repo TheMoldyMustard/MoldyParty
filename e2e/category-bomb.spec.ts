@@ -38,8 +38,8 @@ async function expectBoxesNotToOverlap(page: Page, selector: string) {
 test('radial game hides the timer, explodes on expiry, and replays', async ({ page }) => {
   await openCategoryBomb(page, ['Alex', 'Blair', 'Casey', 'Devon'])
   await expect(page.getByRole('checkbox', { name: /Add random time on pass/ })).not.toBeChecked()
-  await expect(page.getByLabel('Minimum seconds')).toBeDisabled()
-  await expect(page.getByLabel('Maximum seconds')).toBeDisabled()
+  await expect(page.getByLabel('Minimum seconds', { exact: true })).toBeDisabled()
+  await expect(page.getByLabel('Maximum seconds', { exact: true })).toBeDisabled()
   await page.getByRole('button', { name: 'Arrange players' }).click()
   await expect(page.getByTestId('category-bomb-placement-arrow')).toBeVisible()
   await expect(page.getByTestId('category-bomb-seat')).toHaveCount(4)
@@ -60,11 +60,26 @@ test('radial game hides the timer, explodes on expiry, and replays', async ({ pa
   await expect(page.getByRole('timer')).toHaveCount(0)
 })
 
+test('visible timer supports number and circular progress from a configured fuse range', async ({ page }) => {
+  await openCategoryBomb(page, ['Alex', 'Blair', 'Casey'])
+  await page.getByRole('radio', { name: 'Number and circle' }).check()
+  await page.getByLabel('Fuse minimum seconds').fill('60')
+  await page.getByLabel('Fuse maximum seconds').fill('60')
+  await page.getByRole('button', { name: 'Arrange players' }).click()
+  await page.clock.install()
+  await page.getByRole('button', { name: 'Arm bomb' }).click()
+
+  await expect(page.getByRole('timer', { name: '60 seconds remaining' })).toBeVisible()
+  await expect(page.locator('.category-bomb-timer__ring')).toBeVisible()
+  await page.clock.fastForward(1_000)
+  await expect(page.getByRole('timer', { name: '59 seconds remaining' })).toBeVisible()
+})
+
 test('enabled pass-time bonus accepts a range and shows the actual random award', async ({ page }) => {
   await openCategoryBomb(page, ['Alex', 'Blair', 'Casey'])
   await page.getByRole('checkbox', { name: /Add random time on pass/ }).check()
-  await page.getByLabel('Minimum seconds').fill('1.7')
-  await page.getByLabel('Maximum seconds').fill('1.7')
+  await page.getByLabel('Minimum seconds', { exact: true }).fill('1.7')
+  await page.getByLabel('Maximum seconds', { exact: true }).fill('1.7')
   await page.getByRole('button', { name: 'Arrange players' }).click()
   await page.clock.install()
   await page.getByRole('button', { name: 'Arm bomb' }).click()
@@ -76,11 +91,14 @@ test('13-player game shows only the current name and no arrow board', async ({ p
   const names = Array.from({ length: 13 }, (_, index) => `Player ${index + 1}`)
   await openCategoryBomb(page, names)
   await expect(page.getByText('Large group — current name only')).toBeVisible()
+  await page.getByRole('radio', { name: 'Circle', exact: true }).check()
   await page.getByRole('button', { name: 'Start large-group game' }).click()
   await page.getByRole('button', { name: 'Arm bomb' }).click()
 
   await expect(page.locator('.category-bomb-active--name-only h1')).toHaveText(/Player \d+/)
   await expect(page.getByText('Pass to')).toBeVisible()
+  await expect(page.getByRole('timer')).toBeVisible()
+  await expect(page.locator('.category-bomb-timer__number')).toHaveCount(0)
   await expect(page.getByTestId('category-bomb-arrow')).toHaveCount(0)
   await expect(page.getByTestId('category-bomb-active-seat')).toHaveCount(0)
 })
@@ -102,6 +120,7 @@ test('two- and eight-player rosters use balanced radial play', async ({ page }) 
 test('twelve maximum-length names remain separated in portrait and landscape', async ({ page }, testInfo) => {
   const names = Array.from({ length: 12 }, (_, index) => `Player${String(index + 1).padStart(2, '0')}-ABCDEFGHIJKLMNO`)
   await openCategoryBomb(page, names)
+  await page.getByRole('radio', { name: 'Number and circle' }).check()
   await page.getByRole('button', { name: 'Arrange players' }).click()
   await page.getByRole('button', { name: 'Arm bomb' }).click()
 
@@ -111,11 +130,11 @@ test('twelve maximum-length names remain separated in portrait and landscape', a
     await expect(page.locator('.category-bomb-active__category span')).toBeInViewport()
     await expect(page.locator('.category-bomb-active__category strong')).toBeInViewport()
     await expectBoxesNotToOverlap(page, '[data-testid="category-bomb-active-seat"]')
-    await expectBoxesNotToOverlap(page, '[data-testid="category-bomb-active-seat"], .category-bomb-button, .category-bomb-foul, .category-bomb-active__category')
+    await expectBoxesNotToOverlap(page, '[data-testid="category-bomb-active-seat"], .category-bomb-button, .category-bomb-foul, .category-bomb-active__category, .category-bomb-timer')
     const controlsFit = await page.locator('.category-bomb-active').evaluate((root) => {
       const viewportWidth = window.innerWidth
       const viewportHeight = window.innerHeight
-      return [...root.querySelectorAll<HTMLElement>('.category-bomb-button, .category-bomb-foul, .category-bomb-active__exit, .category-bomb-active__category, .category-bomb-active__category span, .category-bomb-active__category strong')].every((element) => {
+      return [...root.querySelectorAll<HTMLElement>('.category-bomb-button, .category-bomb-foul, .category-bomb-active__exit, .category-bomb-active__category, .category-bomb-active__category span, .category-bomb-active__category strong, .category-bomb-timer')].every((element) => {
         const box = element.getBoundingClientRect()
         return box.left >= 0 && box.top >= 0 && box.right <= viewportWidth && box.bottom <= viewportHeight
       })
@@ -134,6 +153,7 @@ test('twelve maximum-length names remain separated in portrait and landscape', a
 test('a maximum-length name keeps the bomb reachable in large-group landscape', async ({ page }, testInfo) => {
   const names = Array.from({ length: 13 }, (_, index) => `Player${String(index + 1).padStart(2, '0')}-ABCDEFGHIJKLMNO`)
   await openCategoryBomb(page, names)
+  await page.getByRole('radio', { name: 'Number and circle' }).check()
   await page.getByRole('button', { name: 'Start large-group game' }).click()
   await page.setViewportSize({ width: 667, height: 375 })
   await page.getByRole('button', { name: 'Arm bomb' }).click()
@@ -141,6 +161,7 @@ test('a maximum-length name keeps the bomb reachable in large-group landscape', 
   expect(bomb).not.toBeNull()
   expect(bomb!.y).toBeGreaterThanOrEqual(0)
   expect(bomb!.y + bomb!.height).toBeLessThanOrEqual(375)
+  await expect(page.getByRole('timer')).toBeInViewport()
   await page.screenshot({ path: testInfo.outputPath('category-bomb-name-only-667x375.png') })
 })
 

@@ -1,6 +1,6 @@
 # MoldyParty
 
-MoldyParty is an offline-first, installable pass-the-device party collection. **Impostor** privately assigns roles and guides voting; **Forehead Charades** turns the same device and word library into a fast, tilt-or-tap guessing game; **Category Bomb** challenges a group to name valid items before a hidden fuse runs out; and **Name Roulette** spins an editable wheel to pick one person. None of the activities requires accounts, a server, or a network connection after the first production load.
+MoldyParty is an offline-first, installable pass-the-device party collection. **Impostor** privately assigns roles and guides voting; **Forehead Charades** turns the same device and word library into a fast, tilt-or-tap guessing game; **Category Bomb** challenges a group to name valid items before a configurable fuse runs out; and **Name Roulette** spins an editable wheel to pick one person. None of the activities requires accounts, a server, or a network connection after the first production load.
 
 ## Run locally
 
@@ -43,11 +43,11 @@ Install Playwright's browser once on a new machine with `npx playwright install 
 
 1. Open **Category Bomb**, create or continue a named local session, then add at least two uniquely named players. The roster becomes fixed after the first bomb starts. Choose **Fair cycle** or **Chaos**; Fair cycle gives everyone one turn before reshuffling, while Chaos may choose any player except the person who just answered.
 2. With 2–12 players, place the phone in the center and arrange the names around it. The center arrow points toward the current player. With 13 or more players, the game switches to a large-name view with no seating board or arrow, so the phone can be passed directly.
-3. Read the category, say a valid item, then tap the bomb and pass the phone to the next named player. **Add random time on pass** is off by default; when enabled, choose a 0.0–10.0-second minimum and maximum in 0.1-second steps (initially 0.5–3.0 seconds). Each accepted pass samples within that range, while a 15-second total cap keeps the round bounded. The random fuse length scales with the group size and is never displayed.
+3. Choose a **Hidden**, **Number**, **Circle**, or **Number and circle** timer, then set an inclusive whole-second fuse range from 1–600 seconds (initially 60–120). Each new bomb samples one value from that range. Read the category, say a valid item, then tap the bomb and pass the phone to the next named player. **Add random time on pass** is off by default; when enabled, choose a 0.0–10.0-second minimum and maximum in 0.1-second steps (initially 0.5–3.0 seconds). Each accepted pass samples within that bonus range, while a 15-second total cap keeps the round bounded.
 4. The group self-moderates repetition and invalid answers: hold the foul control for 600 ms to explode the current player. A normal expiry also reveals the player holding the turn when the fuse ends.
 5. The result shows accepted answers and the explosion cause. Select **New bomb** to keep the roster and rules while drawing a new category, **Review rules** before the next bomb, or **Return to sessions**.
 
-The active round and wall-clock deadline are stored locally. Reloading—even offline after the app has been cached—recovers the same round and immediately reconciles an expired fuse. Sound, vibration, and wake lock are progressive enhancements; the visible tap controls always remain available.
+The active round, timer preference, fuse range, and wall-clock deadline are stored locally. Reloading—even offline after the app has been cached—recovers the same round and immediately reconciles an expired fuse. Sound, vibration, and wake lock are progressive enhancements; the visible tap controls always remain available.
 
 ### Forehead Charades
 
@@ -83,7 +83,7 @@ After a completed round, **Change category** returns directly to the category pi
 
 Impostor tracks every player's role appearances, total and per-role wins/losses, correct Impostor votes, wrong Innocent guesses, votes for the Jester, times voted out as Jester, and correct Outlier word guesses. Private ballots can be attributed to individual players. Group Vote still affects role wins and losses, but it does not add individual vote-accuracy or Jester-vote credit because the ballot has no individual voter.
 
-Category Bomb commits statistics only when a bomb explodes. It tracks accepted answers, timer/foul explosions, bombs survived, and each player's best answer count in one bomb; it never claims the group-moderated answers were objectively correct or exposes the hidden fuse. Forehead Charades commits only completed turns, tracking correct cards, passes, accuracy, best turn, correct streak, Henyo fouls, mode/category breakdowns, and relay win/loss/tie results. Reloading, replaying, or revisiting a result cannot count the same terminal result twice.
+Category Bomb commits statistics only when a bomb explodes. It tracks accepted answers, timer/foul explosions, bombs survived, and each player's best answer count in one bomb; it never claims the group-moderated answers were objectively correct. Hidden mode exposes no fuse value, while visible modes show only the current round’s remaining time. Forehead Charades commits only completed turns, tracking correct cards, passes, accuracy, best turn, correct streak, Henyo fouls, mode/category breakdowns, and relay win/loss/tie results. Reloading, replaying, or revisiting a result cannot count the same terminal result twice.
 
 ## Custom packs
 

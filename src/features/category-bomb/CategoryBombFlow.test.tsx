@@ -11,8 +11,12 @@ function names(count: number): string[] {
   return Array.from({ length: count }, (_, index) => `Player ${index + 1}`)
 }
 
-function start(count: number, bonus?: { enabled: boolean; minMs: number; maxMs: number }) {
-  categoryBombStore.getState().startSetup(names(count), 'fair-cycle', bonus)
+function start(
+  count: number,
+  bonus?: { enabled: boolean; minMs: number; maxMs: number },
+  timer?: { display: 'hidden' | 'number' | 'circle' | 'both'; minSeconds: number; maxSeconds: number },
+) {
+  categoryBombStore.getState().startSetup(names(count), 'fair-cycle', bonus, timer)
   categoryBombStore.getState().arm(Date.now())
 }
 
@@ -63,6 +67,19 @@ describe('Category Bomb flow', () => {
     expect(screen.queryByText(/^\+/)).not.toBeInTheDocument()
     expect(categoryBombStore.getState().round?.deadlineMs).toBe(deadline)
     expect(screen.getByText(/'s turn$/)).not.toHaveTextContent(firstName)
+  })
+
+  it('updates a visible timer from the deadline and reflects a pass-time extension', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(1_000)
+    start(4, { enabled: true, minMs: 5_000, maxMs: 5_000 }, { display: 'both', minSeconds: 60, maxSeconds: 60 })
+    render(<CategoryBombGame onExit={() => undefined} onSetup={() => undefined} />)
+    expect(screen.getByRole('timer', { name: '60 seconds remaining' })).toBeInTheDocument()
+
+    act(() => vi.advanceTimersByTime(1_000))
+    expect(screen.getByRole('timer', { name: '59 seconds remaining' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /accept .* answer and pass/i }))
+    expect(screen.getByRole('timer', { name: '64 seconds remaining' })).toBeInTheDocument()
   })
 
   it('shows the actual sampled bonus and the capped applied amount', async () => {

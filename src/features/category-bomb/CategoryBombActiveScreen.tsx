@@ -3,6 +3,7 @@ import { getCategoryBombArrowAngle, type CategoryBombRound } from '../../domain/
 import { categoryBombStore } from '../../store/categoryBombStore'
 import type { CategoryBombDeviceController } from './useCategoryBombDevices'
 import AbortGameDialog from '../game/AbortGameDialog'
+import CategoryBombTimer from './CategoryBombTimer'
 
 interface CategoryBombActiveScreenProps {
   round: CategoryBombRound
@@ -13,6 +14,7 @@ interface CategoryBombActiveScreenProps {
 export default function CategoryBombActiveScreen({ round, devices, onExit }: CategoryBombActiveScreenProps) {
   const [awardMs, setAwardMs] = useState(0)
   const [holdingFoul, setHoldingFoul] = useState(false)
+  const [now, setNow] = useState(Date.now)
   const awardTimer = useRef<number | null>(null)
   const foulTimer = useRef<number | null>(null)
   const acceptLocked = useRef(false)
@@ -55,7 +57,11 @@ export default function CategoryBombActiveScreen({ round, devices, onExit }: Cat
   }, [devices, round.actionToken])
 
   useEffect(() => {
-    const sync = () => categoryBombStore.getState().syncClock(Date.now())
+    const sync = () => {
+      const currentTime = Date.now()
+      setNow(currentTime)
+      categoryBombStore.getState().syncClock(currentTime)
+    }
     const syncVisibility = () => {
       sync()
       if (document.visibilityState !== 'visible') cancelFoul()
@@ -82,6 +88,7 @@ export default function CategoryBombActiveScreen({ round, devices, onExit }: Cat
   return <main className={`category-bomb-active category-bomb-active--${round.displayMode}`}>
     <AbortGameDialog onConfirm={onExit} triggerClassName="text-button category-bomb-active__exit" />
     <div className="category-bomb-active__category"><span>Category</span><strong>{round.categoryLabel}</strong></div>
+    <CategoryBombTimer display={round.settings.timerDisplay} deadlineMs={round.deadlineMs} startedAtMs={round.startedAtMs} now={now} />
 
     {round.displayMode === 'radial' ? <div className="category-bomb-board category-bomb-board--active">
       {round.settings.players.map((player) => <div data-testid="category-bomb-active-seat" className={`category-bomb-seat category-bomb-seat--${player.seat}${player.id === round.currentPlayerId ? ' category-bomb-seat--active' : ''}`} key={player.id} aria-label={player.name}>{player.name}</div>)}

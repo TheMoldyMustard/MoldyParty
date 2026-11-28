@@ -10,6 +10,9 @@ describe('Category Bomb session statistics', () => {
       passTimeBonusEnabled: false,
       passTimeBonusMinMs: 500,
       passTimeBonusMaxMs: 3_000,
+      timerDisplay: 'hidden',
+      fuseMinSeconds: 60,
+      fuseMaxSeconds: 120,
       players: [
         { id: 'alex', name: 'Alex', seat: null },
         { id: 'blair', name: 'Blair', seat: null },
@@ -43,6 +46,9 @@ describe('Category Bomb session statistics', () => {
       passTimeBonusEnabled: false,
       passTimeBonusMinMs: 500,
       passTimeBonusMaxMs: 3_000,
+      timerDisplay: 'hidden',
+      fuseMinSeconds: 60,
+      fuseMaxSeconds: 120,
       players: [
         { id: 'alex', name: 'Alex', seat: null },
         { id: 'blair', name: 'Blair', seat: null },

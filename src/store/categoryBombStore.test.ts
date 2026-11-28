@@ -68,6 +68,70 @@ describe('Category Bomb store', () => {
     })
   })
 
+  it('defaults the timer hidden at 60–120 seconds and retains a custom display and range', () => {
+    const store = createCategoryBombStore('category-bomb-timer-settings', () => 0, localStorage, () => 1_000)
+    store.getState().startSetup(names(3), 'fair-cycle')
+    expect(store.getState().round?.settings).toMatchObject({
+      timerDisplay: 'hidden',
+      fuseMinSeconds: 60,
+      fuseMaxSeconds: 120,
+    })
+
+    store.getState().startSetup(names(3), 'chaos', undefined, {
+      display: 'both',
+      minSeconds: 75,
+      maxSeconds: 90,
+    })
+    expect(store.getState().round?.settings).toMatchObject({
+      timerDisplay: 'both',
+      fuseMinSeconds: 75,
+      fuseMaxSeconds: 90,
+    })
+    expect(store.getState().sessionsById[store.getState().activeSessionId!].setup).toMatchObject({
+      timerDisplay: 'both',
+      fuseMinSeconds: 75,
+      fuseMaxSeconds: 90,
+    })
+  })
+
+  it('migrates v2 active and setup-only sessions to hidden player-scaled fuse ranges', async () => {
+    const storageName = 'category-bomb-v2-timer-migration'
+    const ids = ['active-session', 'setup-session']
+    const source = createCategoryBombStore(storageName, () => 0, localStorage, () => 1_000, undefined, () => ids.shift()!)
+    source.getState().createSession('Active')
+    source.getState().startSetup(names(3), 'fair-cycle')
+    source.getState().arm(1_000)
+    source.getState().createSession('Setup only')
+    source.getState().startSetup(names(4), 'fair-cycle')
+    source.getState().abortRound()
+
+    const saved = JSON.parse(localStorage.getItem(storageName)!)
+    saved.version = 2
+    type SavedSessionFixture = { setup: Record<string, unknown>; currentRound: { settings: Record<string, unknown> } | null }
+    for (const session of Object.values(saved.state.sessionsById) as SavedSessionFixture[]) {
+      delete session.setup.timerDisplay
+      delete session.setup.fuseMinSeconds
+      delete session.setup.fuseMaxSeconds
+      if (session.currentRound) {
+        delete session.currentRound.settings.timerDisplay
+        delete session.currentRound.settings.fuseMinSeconds
+        delete session.currentRound.settings.fuseMaxSeconds
+      }
+    }
+    const activeRound = saved.state.sessionsById['active-session'].currentRound
+    delete activeRound.settings.timerDisplay
+    delete activeRound.settings.fuseMinSeconds
+    delete activeRound.settings.fuseMaxSeconds
+    saved.state.round = activeRound
+    saved.state.activeSessionId = 'active-session'
+    localStorage.setItem(storageName, JSON.stringify(saved))
+
+    const restored = createCategoryBombStore(storageName, () => 0, localStorage, () => 1_200)
+    await restored.persist.rehydrate()
+    expect(restored.getState().round?.settings).toMatchObject({ timerDisplay: 'hidden', fuseMinSeconds: 29, fuseMaxSeconds: 45 })
+    expect(restored.getState().sessionsById['setup-session'].setup).toMatchObject({ timerDisplay: 'hidden', fuseMinSeconds: 32, fuseMaxSeconds: 50 })
+  })
+
   it('uses ready mode and null seats for thirteen or more players', () => {
     const store = createCategoryBombStore('category-bomb-large', () => 0, localStorage, () => 1_000)
     store.getState().startSetup(names(13), 'chaos')

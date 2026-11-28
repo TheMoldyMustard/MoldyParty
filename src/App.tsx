@@ -20,7 +20,7 @@ import CategoryBombSetupScreen from './features/category-bomb/CategoryBombSetupS
 import CategoryBombGame from './features/category-bomb/CategoryBombGame'
 import CategoryBombSessionManagerScreen from './features/category-bomb/CategoryBombSessionManagerScreen'
 import { categoryBombStore, useCategoryBombStore } from './store/categoryBombStore'
-import type { CategoryBombTurnPolicy } from './domain/categoryBomb'
+import type { CategoryBombTimerDisplay, CategoryBombTurnPolicy } from './domain/categoryBomb'
 import RouletteScreen from './features/roulette/RouletteScreen'
 import { createRouletteRosterOptions } from './features/roulette/sessionRosters'
 
@@ -31,6 +31,9 @@ type CategoryBombDraft = {
   passTimeBonusEnabled: boolean
   passTimeBonusMinSeconds: number
   passTimeBonusMaxSeconds: number
+  timerDisplay: CategoryBombTimerDisplay
+  fuseMinSeconds: number
+  fuseMaxSeconds: number
 }
 
 function AppContent() {
@@ -100,6 +103,9 @@ function AppContent() {
         passTimeBonusEnabled: round.settings.passTimeBonusEnabled,
         passTimeBonusMinSeconds: round.settings.passTimeBonusMinMs / 1_000,
         passTimeBonusMaxSeconds: round.settings.passTimeBonusMaxMs / 1_000,
+        timerDisplay: round.settings.timerDisplay,
+        fuseMinSeconds: round.settings.fuseMinSeconds,
+        fuseMaxSeconds: round.settings.fuseMaxSeconds,
       })
       categoryBombStore.getState().editSetup()
       appStore.getState().setActiveGame(null)
@@ -183,6 +189,9 @@ function AppContent() {
           passTimeBonusEnabled: session.setup.passTimeBonusEnabled,
           passTimeBonusMinSeconds: session.setup.passTimeBonusMinMs / 1_000,
           passTimeBonusMaxSeconds: session.setup.passTimeBonusMaxMs / 1_000,
+          timerDisplay: session.setup.timerDisplay,
+          fuseMinSeconds: session.setup.fuseMinSeconds,
+          fuseMaxSeconds: session.setup.fuseMaxSeconds,
         } : null)
         setView('category-bomb')
       } else {
@@ -196,6 +205,9 @@ function AppContent() {
     initialPassTimeBonusEnabled={categoryBombDraft?.passTimeBonusEnabled ?? activeCategoryBombSession?.setup.passTimeBonusEnabled}
     initialPassTimeBonusMinSeconds={categoryBombDraft?.passTimeBonusMinSeconds ?? (activeCategoryBombSession ? activeCategoryBombSession.setup.passTimeBonusMinMs / 1_000 : undefined)}
     initialPassTimeBonusMaxSeconds={categoryBombDraft?.passTimeBonusMaxSeconds ?? (activeCategoryBombSession ? activeCategoryBombSession.setup.passTimeBonusMaxMs / 1_000 : undefined)}
+    initialTimerDisplay={categoryBombDraft?.timerDisplay ?? activeCategoryBombSession?.setup.timerDisplay}
+    initialFuseMinSeconds={categoryBombDraft?.fuseMinSeconds ?? activeCategoryBombSession?.setup.fuseMinSeconds}
+    initialFuseMaxSeconds={categoryBombDraft?.fuseMaxSeconds ?? activeCategoryBombSession?.setup.fuseMaxSeconds}
     rosterLocked={Boolean(activeCategoryBombSession)}
     onBack={() => {
       categoryBombStore.setState({ round: null, activeSessionId: null, pendingSessionName: null })
@@ -242,7 +254,7 @@ function AppContent() {
         <div className="game-card__content">
           <span className="pill">New game</span>
           <h2 id="category-bomb-title">Category Bomb</h2>
-          <p>Name it, tap it, and pass before the hidden timer explodes.</p>
+          <p>Name it, tap it, and pass before the configurable timer explodes.</p>
           <button type="button" onClick={() => { setCategoryBombDraft(null); appStore.getState().setActiveGame('category-bomb'); setView('category-bomb-sessions') }}>Open Category Bomb <span aria-hidden="true">→</span></button>
         </div>
       </section>

@@ -13,6 +13,7 @@ import {
   validateCategoryBombSettings,
   type CategoryBombRound,
   type CategoryBombSettings,
+  type CategoryBombTimerDisplay,
   type CategoryBombTurnPolicy,
 } from '../domain/categoryBomb'
 import { categoryBombPrompts, type CategoryBombPrompt } from '../domain/categoryBombCategories'
@@ -28,11 +29,20 @@ export interface CategoryBombPassTimeBonusDraft {
   maxMs: number
 }
 
+export interface CategoryBombTimerSettingsDraft {
+  display: CategoryBombTimerDisplay
+  minSeconds: number
+  maxSeconds: number
+}
+
 export interface CategoryBombSessionSetup {
   turnPolicy: CategoryBombTurnPolicy
   passTimeBonusEnabled: boolean
   passTimeBonusMinMs: number
   passTimeBonusMaxMs: number
+  timerDisplay: CategoryBombTimerDisplay
+  fuseMinSeconds: number
+  fuseMaxSeconds: number
 }
 
 export interface CategoryBombCategoryStats {
@@ -63,6 +73,12 @@ export const DEFAULT_CATEGORY_BOMB_PASS_TIME_BONUS: CategoryBombPassTimeBonusDra
   maxMs: 3_000,
 }
 
+export const DEFAULT_CATEGORY_BOMB_TIMER: CategoryBombTimerSettingsDraft = {
+  display: 'hidden',
+  minSeconds: 60,
+  maxSeconds: 120,
+}
+
 export interface CategoryBombStoreState {
   round: CategoryBombRound | null
   sessionsById: Record<string, CategoryBombSessionRecord>
@@ -74,7 +90,7 @@ export interface CategoryBombStoreState {
   deleteSession: (sessionId: string) => void
   abortRound: () => void
   editSetup: () => void
-  startSetup: (playerNames: string[], turnPolicy: CategoryBombTurnPolicy, passTimeBonus?: CategoryBombPassTimeBonusDraft) => void
+  startSetup: (playerNames: string[], turnPolicy: CategoryBombTurnPolicy, passTimeBonus?: CategoryBombPassTimeBonusDraft, timer?: CategoryBombTimerSettingsDraft) => void
   swapSeats: (firstPlayerId: string, secondPlayerId: string) => void
   arm: (now?: number) => void
   acceptAnswer: (actionToken: number, now?: number) => void
@@ -99,6 +115,14 @@ const categoryBombSeats = new Set([
   'bottom-right', 'bottom-center', 'bottom-left', 'left-bottom', 'left-center', 'left-top',
 ])
 
+function legacyTimerSettings(playerCount: number): Pick<CategoryBombSettings, 'timerDisplay' | 'fuseMinSeconds' | 'fuseMaxSeconds'> {
+  return {
+    timerDisplay: 'hidden',
+    fuseMinSeconds: 20 + 3 * playerCount,
+    fuseMaxSeconds: 30 + 5 * playerCount,
+  }
+}
+
 function migrateLegacyRound(value: unknown): unknown {
   if (!isRecord(value) || !isRecord(value.settings)) return value
   let migrated: Record<string, unknown> = value
@@ -115,6 +139,15 @@ function migrateLegacyRound(value: unknown): unknown {
         passTimeBonusMaxMs: 1_500,
       },
       lastAppliedPassBonusMs: 0,
+    }
+  }
+  if (isRecord(migrated.settings) && !('timerDisplay' in migrated.settings) && Array.isArray(migrated.settings.players)) {
+    migrated = {
+      ...migrated,
+      settings: {
+        ...migrated.settings,
+        ...legacyTimerSettings(migrated.settings.players.length),
+      },
     }
   }
   if (!('acceptedAnswerPlayerIds' in migrated)) migrated = { ...migrated, acceptedAnswerPlayerIds: [] }
@@ -135,6 +168,9 @@ function isRecoverableRound(value: unknown): value is CategoryBombRound {
     passTimeBonusEnabled: value.settings.passTimeBonusEnabled,
     passTimeBonusMinMs: value.settings.passTimeBonusMinMs,
     passTimeBonusMaxMs: value.settings.passTimeBonusMaxMs,
+    timerDisplay: value.settings.timerDisplay,
+    fuseMinSeconds: value.settings.fuseMinSeconds,
+    fuseMaxSeconds: value.settings.fuseMaxSeconds,
     players,
   } as CategoryBombSettings
   if (validateCategoryBombSettings(settings).length > 0) return false
@@ -208,6 +244,9 @@ function normalizeSession(id: string, value: unknown): CategoryBombSessionRecord
     passTimeBonusEnabled: value.setup.passTimeBonusEnabled as boolean,
     passTimeBonusMinMs: Number(value.setup.passTimeBonusMinMs),
     passTimeBonusMaxMs: Number(value.setup.passTimeBonusMaxMs),
+    timerDisplay: ('timerDisplay' in value.setup ? value.setup.timerDisplay : 'hidden') as CategoryBombTimerDisplay,
+    fuseMinSeconds: Number('fuseMinSeconds' in value.setup ? value.setup.fuseMinSeconds : legacyTimerSettings(players.length).fuseMinSeconds),
+    fuseMaxSeconds: Number('fuseMaxSeconds' in value.setup ? value.setup.fuseMaxSeconds : legacyTimerSettings(players.length).fuseMaxSeconds),
   }
   if (validateCategoryBombSettings({ ...setup, players: players.map((player) => ({ ...player, seat: null })) }).length > 0) return null
   const currentCandidate = value.currentRound === null ? null : migrateLegacyRound(value.currentRound)
@@ -307,7 +346,7 @@ export function createCategoryBombStore(
     }),
     abortRound: () => set((state) => ({ ...withCurrentRound(state, null, clock()), activeSessionId: null })),
     editSetup: () => set((state) => withCurrentRound(state, null, clock())),
-    startSetup: (playerNames, turnPolicy, passTimeBonus = DEFAULT_CATEGORY_BOMB_PASS_TIME_BONUS) => set((state) => {
+    startSetup: (playerNames, turnPolicy, passTimeBonus = DEFAULT_CATEGORY_BOMB_PASS_TIME_BONUS, timer = DEFAULT_CATEGORY_BOMB_TIMER) => set((state) => {
       const existing = state.activeSessionId ? state.sessionsById[state.activeSessionId] : null
       const sessionId = existing?.id ?? idFactory()
       const players = existing?.players ?? playerNames.map((name, index) => ({ id: `category-player-${index + 1}`, name: name.trim() }))
@@ -316,6 +355,9 @@ export function createCategoryBombStore(
         passTimeBonusEnabled: passTimeBonus.enabled,
         passTimeBonusMinMs: passTimeBonus.minMs,
         passTimeBonusMaxMs: passTimeBonus.maxMs,
+        timerDisplay: timer.display,
+        fuseMinSeconds: timer.minSeconds,
+        fuseMaxSeconds: timer.maxSeconds,
       }
       const round = createCategoryBombRound({ ...setup, players: players.map((player) => ({ ...player, seat: null })) }, prompts, random)
       const timestamp = new Date(clock()).toISOString()
@@ -376,7 +418,7 @@ export function createCategoryBombStore(
     },
   }), {
     name: storageName,
-    version: 2,
+    version: 3,
     storage: jsonStorage(storage),
     migrate: (persisted) => persisted,
     partialize: (state) => ({
@@ -425,6 +467,9 @@ export function createCategoryBombStore(
               passTimeBonusEnabled: candidate.settings.passTimeBonusEnabled,
               passTimeBonusMinMs: candidate.settings.passTimeBonusMinMs,
               passTimeBonusMaxMs: candidate.settings.passTimeBonusMaxMs,
+              timerDisplay: candidate.settings.timerDisplay,
+              fuseMinSeconds: candidate.settings.fuseMinSeconds,
+              fuseMaxSeconds: candidate.settings.fuseMaxSeconds,
             },
             statsByPlayerId: Object.fromEntries(players.map((player) => [player.id, emptyCategoryBombPlayerStats()])),
             categoryStatsById: {},

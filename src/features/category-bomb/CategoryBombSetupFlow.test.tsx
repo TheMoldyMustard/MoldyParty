@@ -90,6 +90,37 @@ describe('Category Bomb setup and pre-round screens', () => {
     })
   })
 
+  it('stores a visible timer style and inclusive whole-second fuse range', async () => {
+    const user = userEvent.setup()
+    render(<CategoryBombSetupScreen onBack={() => undefined} initialPlayerNames={names(3)} />)
+    expect(screen.getByRole('radio', { name: 'Hidden' })).toBeChecked()
+    expect(screen.getByLabelText('Fuse minimum seconds')).toHaveValue(60)
+    expect(screen.getByLabelText('Fuse maximum seconds')).toHaveValue(120)
+
+    await user.click(screen.getByRole('radio', { name: 'Number and circle' }))
+    await user.clear(screen.getByLabelText('Fuse minimum seconds'))
+    await user.type(screen.getByLabelText('Fuse minimum seconds'), '75')
+    await user.clear(screen.getByLabelText('Fuse maximum seconds'))
+    await user.type(screen.getByLabelText('Fuse maximum seconds'), '90')
+    await user.click(screen.getByRole('button', { name: 'Arrange players' }))
+
+    expect(categoryBombStore.getState().round?.settings).toMatchObject({
+      timerDisplay: 'both',
+      fuseMinSeconds: 75,
+      fuseMaxSeconds: 90,
+    })
+  })
+
+  it('blocks invalid fuse ranges with an actionable error', async () => {
+    const user = userEvent.setup()
+    render(<CategoryBombSetupScreen onBack={() => undefined} initialPlayerNames={names(3)} />)
+    await user.clear(screen.getByLabelText('Fuse minimum seconds'))
+    await user.type(screen.getByLabelText('Fuse minimum seconds'), '121')
+    await user.click(screen.getByRole('button', { name: 'Arrange players' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('Minimum fuse time cannot exceed maximum.')
+    expect(categoryBombStore.getState().round).toBeNull()
+  })
+
   it('blocks a reversed enabled pass-time range with an actionable error', async () => {
     const user = userEvent.setup()
     render(<CategoryBombSetupScreen onBack={() => undefined} initialPlayerNames={names(3)} />)

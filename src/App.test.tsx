@@ -115,6 +115,23 @@ describe('MoldyParty app shell', () => {
     expect(categoryBombStore.getState().pendingSessionName).toBe('Bomb Squad')
   })
 
+  it('restores Category Bomb timer rules when continuing a saved session', async () => {
+    categoryBombStore.getState().createSession('Timed Bombs')
+    categoryBombStore.getState().startSetup(['Alex', 'Blair', 'Casey'], 'fair-cycle', undefined, {
+      display: 'both', minSeconds: 75, maxSeconds: 90,
+    })
+    categoryBombStore.getState().abortRound()
+    const user = userEvent.setup()
+    render(<App />)
+
+    await user.click(screen.getByRole('button', { name: 'Open Category Bomb' }))
+    await user.click(screen.getByRole('button', { name: 'Continue Timed Bombs' }))
+
+    expect(screen.getByRole('radio', { name: 'Number and circle' })).toBeChecked()
+    expect(screen.getByLabelText('Fuse minimum seconds')).toHaveValue(75)
+    expect(screen.getByLabelText('Fuse maximum seconds')).toHaveValue(90)
+  })
+
   it('opens Forehead Charades saved sessions and names a group before setup', async () => {
     const user = userEvent.setup()
     render(<App />)

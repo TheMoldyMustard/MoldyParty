@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { deriveCategoryBombDisplayMode, validateCategoryBombSettings, type CategoryBombTurnPolicy } from '../../domain/categoryBomb'
+import { deriveCategoryBombDisplayMode, validateCategoryBombSettings, type CategoryBombTimerDisplay, type CategoryBombTurnPolicy } from '../../domain/categoryBomb'
 import { categoryBombStore, DEFAULT_CATEGORY_BOMB_PASS_TIME_BONUS } from '../../store/categoryBombStore'
 import { appStore } from '../../store/appStore'
 import { usePreferencesStore } from '../../store/preferencesStore'
@@ -11,6 +11,9 @@ interface CategoryBombSetupScreenProps {
   initialPassTimeBonusEnabled?: boolean
   initialPassTimeBonusMinSeconds?: number
   initialPassTimeBonusMaxSeconds?: number
+  initialTimerDisplay?: CategoryBombTimerDisplay
+  initialFuseMinSeconds?: number
+  initialFuseMaxSeconds?: number
   rosterLocked?: boolean
 }
 
@@ -21,6 +24,9 @@ export default function CategoryBombSetupScreen({
   initialPassTimeBonusEnabled = false,
   initialPassTimeBonusMinSeconds = 0.5,
   initialPassTimeBonusMaxSeconds = 3,
+  initialTimerDisplay = 'hidden',
+  initialFuseMinSeconds = 60,
+  initialFuseMaxSeconds = 120,
   rosterLocked = false,
 }: CategoryBombSetupScreenProps) {
   const [names, setNames] = useState(initialPlayerNames)
@@ -28,6 +34,9 @@ export default function CategoryBombSetupScreen({
   const [passTimeBonusEnabled, setPassTimeBonusEnabled] = useState(initialPassTimeBonusEnabled)
   const [passTimeBonusMinSeconds, setPassTimeBonusMinSeconds] = useState(String(initialPassTimeBonusMinSeconds))
   const [passTimeBonusMaxSeconds, setPassTimeBonusMaxSeconds] = useState(String(initialPassTimeBonusMaxSeconds))
+  const [timerDisplay, setTimerDisplay] = useState<CategoryBombTimerDisplay>(initialTimerDisplay)
+  const [fuseMinSeconds, setFuseMinSeconds] = useState(String(initialFuseMinSeconds))
+  const [fuseMaxSeconds, setFuseMaxSeconds] = useState(String(initialFuseMaxSeconds))
   const [errors, setErrors] = useState<string[]>([])
   const soundEnabled = usePreferencesStore((state) => state.soundEnabled)
   const hapticsEnabled = usePreferencesStore((state) => state.hapticsEnabled)
@@ -47,11 +56,16 @@ export default function CategoryBombSetupScreen({
     const passTimeBonusMaxMs = !passTimeBonusEnabled && !enteredRangeIsValid
       ? DEFAULT_CATEGORY_BOMB_PASS_TIME_BONUS.maxMs
       : enteredMaxMs
+    const enteredFuseMinSeconds = fuseMinSeconds.trim() === '' ? Number.NaN : Number(fuseMinSeconds)
+    const enteredFuseMaxSeconds = fuseMaxSeconds.trim() === '' ? Number.NaN : Number(fuseMaxSeconds)
     const settings = {
       turnPolicy,
       passTimeBonusEnabled,
       passTimeBonusMinMs,
       passTimeBonusMaxMs,
+      timerDisplay,
+      fuseMinSeconds: enteredFuseMinSeconds,
+      fuseMaxSeconds: enteredFuseMaxSeconds,
       players: names.map((name, index) => ({ id: `category-player-${index + 1}`, name, seat: null })),
     }
     const nextErrors = validateCategoryBombSettings(settings)
@@ -61,6 +75,10 @@ export default function CategoryBombSetupScreen({
       enabled: passTimeBonusEnabled,
       minMs: settings.passTimeBonusMinMs,
       maxMs: settings.passTimeBonusMaxMs,
+    }, {
+      display: timerDisplay,
+      minSeconds: enteredFuseMinSeconds,
+      maxSeconds: enteredFuseMaxSeconds,
     })
     appStore.getState().setActiveGame('category-bomb')
   }
@@ -99,6 +117,15 @@ export default function CategoryBombSetupScreen({
       <fieldset className="rule-group"><legend>Picking players</legend>
         <label className="switch-row"><span><strong>Fair cycle</strong><small>Everyone plays once before the list reshuffles</small></span><input type="radio" name="category-turn-policy" checked={turnPolicy === 'fair-cycle'} onChange={() => setTurnPolicy('fair-cycle')} /></label>
         <label className="switch-row"><span><strong>Chaos</strong><small>Anyone except the current player may be next</small></span><input type="radio" name="category-turn-policy" checked={turnPolicy === 'chaos'} onChange={() => setTurnPolicy('chaos')} /></label>
+      </fieldset>
+      <fieldset className="rule-group"><legend>Bomb timer</legend>
+        <p className="muted">Choose how much of the random fuse players can see.</p>
+        <label className="switch-row"><span><strong>Hidden</strong><small>Keep the explosion unpredictable</small></span><input aria-label="Hidden" type="radio" name="category-timer-display" checked={timerDisplay === 'hidden'} onChange={() => setTimerDisplay('hidden')} /></label>
+        <label className="switch-row"><span><strong>Number</strong><small>Show whole seconds remaining</small></span><input aria-label="Number" type="radio" name="category-timer-display" checked={timerDisplay === 'number'} onChange={() => setTimerDisplay('number')} /></label>
+        <label className="switch-row"><span><strong>Circle</strong><small>Show a ring that depletes with the fuse</small></span><input aria-label="Circle" type="radio" name="category-timer-display" checked={timerDisplay === 'circle'} onChange={() => setTimerDisplay('circle')} /></label>
+        <label className="switch-row"><span><strong>Number and circle</strong><small>Show both countdown styles</small></span><input aria-label="Number and circle" type="radio" name="category-timer-display" checked={timerDisplay === 'both'} onChange={() => setTimerDisplay('both')} /></label>
+        <label>Fuse minimum seconds<input aria-label="Fuse minimum seconds" type="number" min="1" max="600" step="1" value={fuseMinSeconds} onChange={(event) => setFuseMinSeconds(event.target.value)} /></label>
+        <label>Fuse maximum seconds<input aria-label="Fuse maximum seconds" type="number" min="1" max="600" step="1" value={fuseMaxSeconds} onChange={(event) => setFuseMaxSeconds(event.target.value)} /></label>
       </fieldset>
       <fieldset className="rule-group"><legend>Pass timing</legend>
         <label className="switch-row"><span><strong>Add random time on pass</strong><small>Off by default · 15 seconds maximum added per bomb</small></span><input type="checkbox" checked={passTimeBonusEnabled} onChange={(event) => setPassTimeBonusEnabled(event.target.checked)} /></label>

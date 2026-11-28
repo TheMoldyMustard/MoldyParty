@@ -28,6 +28,9 @@ function settings(count = 4, turnPolicy: CategoryBombSettings['turnPolicy'] = 'f
     passTimeBonusEnabled: false,
     passTimeBonusMinMs: 500,
     passTimeBonusMaxMs: 3_000,
+    timerDisplay: 'hidden',
+    fuseMinSeconds: 60,
+    fuseMaxSeconds: 120,
   }
 }
 
@@ -47,15 +50,15 @@ describe('Category Bomb validation and display modes', () => {
     expect(validateCategoryBombSettings({ players: [
       { id: 'a', name: ' Alex ', seat: null },
       { id: 'b', name: 'alex', seat: null },
-    ], turnPolicy: 'fair-cycle', passTimeBonusEnabled: false, passTimeBonusMinMs: 500, passTimeBonusMaxMs: 3_000 })).toContain('Player names must be unique.')
+    ], turnPolicy: 'fair-cycle', passTimeBonusEnabled: false, passTimeBonusMinMs: 500, passTimeBonusMaxMs: 3_000, timerDisplay: 'hidden', fuseMinSeconds: 60, fuseMaxSeconds: 120 })).toContain('Player names must be unique.')
     expect(validateCategoryBombSettings({ players: [
       { id: 'a', name: '', seat: null },
       { id: 'b', name: 'Blair', seat: null },
-    ], turnPolicy: 'fair-cycle', passTimeBonusEnabled: false, passTimeBonusMinMs: 500, passTimeBonusMaxMs: 3_000 })).toContain('Every player needs a name.')
+    ], turnPolicy: 'fair-cycle', passTimeBonusEnabled: false, passTimeBonusMinMs: 500, passTimeBonusMaxMs: 3_000, timerDisplay: 'hidden', fuseMinSeconds: 60, fuseMaxSeconds: 120 })).toContain('Every player needs a name.')
     expect(validateCategoryBombSettings({ players: [
       { id: 'a', name: 'A'.repeat(25), seat: null },
       { id: 'b', name: 'Blair', seat: null },
-    ], turnPolicy: 'fair-cycle', passTimeBonusEnabled: false, passTimeBonusMinMs: 500, passTimeBonusMaxMs: 3_000 })).toContain('Player names must be 24 characters or fewer.')
+    ], turnPolicy: 'fair-cycle', passTimeBonusEnabled: false, passTimeBonusMinMs: 500, passTimeBonusMaxMs: 3_000, timerDisplay: 'hidden', fuseMinSeconds: 60, fuseMaxSeconds: 120 })).toContain('Player names must be 24 characters or fewer.')
     expect(validateCategoryBombSettings(settings(50))).toEqual([])
   })
 
@@ -66,6 +69,18 @@ describe('Category Bomb validation and display modes', () => {
     expect(validateCategoryBombSettings({ ...settings(), passTimeBonusMinMs: 550 })).toContain('Pass-time bonus must use 0.1-second increments.')
     expect(validateCategoryBombSettings({ ...settings(), passTimeBonusMinMs: 3_000, passTimeBonusMaxMs: 500 })).toContain('Minimum pass-time bonus cannot exceed maximum.')
     expect(validateCategoryBombSettings({ ...settings(), passTimeBonusMinMs: Number.NaN })).toContain('Pass-time bonus must be a finite number.')
+  })
+
+  it('accepts every timer display and rejects invalid fuse ranges', () => {
+    for (const timerDisplay of ['hidden', 'number', 'circle', 'both'] as const) {
+      expect(validateCategoryBombSettings({ ...settings(), timerDisplay })).toEqual([])
+    }
+    expect(validateCategoryBombSettings({ ...settings(), timerDisplay: 'dial' as never })).toContain('Choose a valid timer display.')
+    expect(validateCategoryBombSettings({ ...settings(), fuseMinSeconds: 0 })).toContain('Fuse time must stay between 1 and 600 seconds.')
+    expect(validateCategoryBombSettings({ ...settings(), fuseMaxSeconds: 601 })).toContain('Fuse time must stay between 1 and 600 seconds.')
+    expect(validateCategoryBombSettings({ ...settings(), fuseMinSeconds: 60.5 })).toContain('Fuse time must use whole seconds.')
+    expect(validateCategoryBombSettings({ ...settings(), fuseMinSeconds: 121, fuseMaxSeconds: 120 })).toContain('Minimum fuse time cannot exceed maximum.')
+    expect(validateCategoryBombSettings({ ...settings(), fuseMinSeconds: Number.NaN })).toContain('Fuse time must be a finite number.')
   })
 
   it('derives radial through twelve players and name-only from thirteen', () => {
@@ -119,12 +134,10 @@ describe('Category Bomb timer and turn policies', () => {
     expect(round.statsRecorded).toBe(false)
   })
 
-  it('samples inclusive player-relative duration boundaries', () => {
-    expect(sampleCategoryBombDurationMs(2, () => 0)).toBe(26_000)
-    expect(sampleCategoryBombDurationMs(2, () => 0.999999)).toBe(40_000)
-    expect(sampleCategoryBombDurationMs(12, () => 0)).toBe(56_000)
-    expect(sampleCategoryBombDurationMs(12, () => 0.999999)).toBe(90_000)
-    expect(sampleCategoryBombDurationMs(50, () => 0)).toBe(170_000)
+  it('samples inclusive configured whole-second duration boundaries', () => {
+    expect(sampleCategoryBombDurationMs(settings(), () => 0)).toBe(60_000)
+    expect(sampleCategoryBombDurationMs(settings(), () => 0.5)).toBe(90_000)
+    expect(sampleCategoryBombDurationMs(settings(), () => 0.999999)).toBe(120_000)
   })
 
   it('visits every player once before a new fair cycle and avoids immediate repeats', () => {
@@ -215,6 +228,9 @@ describe('Category Bomb replay', () => {
       passTimeBonusEnabled: false,
       passTimeBonusMinMs: 500,
       passTimeBonusMaxMs: 3_000,
+      timerDisplay: 'hidden',
+      fuseMinSeconds: 60,
+      fuseMaxSeconds: 120,
     })
   })
 })

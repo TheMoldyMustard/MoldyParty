@@ -468,6 +468,10 @@ footer { color: #a88daf; text-align: center; font-size: .85rem; }
 .category-bomb-active__category { z-index: 8; grid-row: 1; align-self: center; display: grid; justify-items: center; gap: .2rem; text-align: center; }
 .category-bomb-active__category span { color: #ad97b4; font-size: .68rem; font-weight: 900; letter-spacing: .1em; text-transform: uppercase; }
 .category-bomb-active__category strong { max-width: 60vw; overflow-wrap: anywhere; color: var(--lime); font-size: clamp(1rem, 3.5vw, 1.6rem); }
+.category-bomb-timer { position: absolute; z-index: 10; top: max(.55rem, env(safe-area-inset-top)); right: max(.7rem, env(safe-area-inset-right)); display: grid; place-items: center; color: white; font-weight: 950; font-variant-numeric: tabular-nums; }
+.category-bomb-timer--number { min-width: 3.5rem; min-height: 2.6rem; border: 1px solid rgb(255 255 255 / 24%); border-radius: 999px; padding: .35rem .7rem; background: rgb(50 21 64 / 92%); font-size: 1.15rem; }
+.category-bomb-timer__ring { width: clamp(2.8rem, 10vmin, 3.8rem); aspect-ratio: 1; display: grid; place-items: center; border-radius: 50%; background: radial-gradient(circle, #321540 58%, transparent 60%), conic-gradient(var(--lime) var(--timer-progress), rgb(255 255 255 / 14%) 0); box-shadow: 0 0 1rem rgb(199 243 107 / 18%); }
+.category-bomb-timer__number { font-size: clamp(.9rem, 3.3vmin, 1.2rem); line-height: 1; }
 .category-bomb-board--active { grid-row: 2; width: min(88vw, calc(100dvh - 8.5rem), 48rem); border: 0; }
 .category-bomb-board--active .category-bomb-seat { display: grid; place-items: center; border: 0; background: rgb(255 255 255 / 8%); }
 .category-bomb-seat--active { color: var(--ink); background: var(--lime) !important; box-shadow: 0 0 2rem rgb(199 243 107 / 35%); }
@@ -492,6 +496,7 @@ footer { color: #a88daf; text-align: center; font-size: .85rem; }
 @media (prefers-reduced-motion: reduce) {
   .category-bomb-arrow { transition: none; }
   .category-bomb-award { background: #180b20; }
+  .category-bomb-timer__ring { box-shadow: none; }
 }
 
 /* Name Roulette */

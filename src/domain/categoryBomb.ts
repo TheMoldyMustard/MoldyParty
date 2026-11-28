@@ -3,6 +3,7 @@ import type { CategoryBombPrompt } from './categoryBombCategories'
 export type CategoryBombPhase = 'PLACEMENT' | 'READY' | 'ACTIVE' | 'EXPLODED'
 export type CategoryBombTurnPolicy = 'fair-cycle' | 'chaos'
 export type CategoryBombDisplayMode = 'radial' | 'name-only'
+export type CategoryBombTimerDisplay = 'hidden' | 'number' | 'circle' | 'both'
 export type CategoryBombExplosionReason = 'timer' | 'foul'
 export type CategoryBombSeat =
   | 'top-left' | 'top-center' | 'top-right'
@@ -22,6 +23,9 @@ export interface CategoryBombSettings {
   passTimeBonusEnabled: boolean
   passTimeBonusMinMs: number
   passTimeBonusMaxMs: number
+  timerDisplay: CategoryBombTimerDisplay
+  fuseMinSeconds: number
+  fuseMaxSeconds: number
 }
 
 export interface CategoryBombRound {
@@ -98,6 +102,9 @@ function normalizeSettings(settings: CategoryBombSettings): CategoryBombSettings
     passTimeBonusEnabled: settings.passTimeBonusEnabled,
     passTimeBonusMinMs: settings.passTimeBonusMinMs,
     passTimeBonusMaxMs: settings.passTimeBonusMaxMs,
+    timerDisplay: settings.timerDisplay,
+    fuseMinSeconds: settings.fuseMinSeconds,
+    fuseMaxSeconds: settings.fuseMaxSeconds,
     players: settings.players.map((player, index) => ({
       id: player.id,
       name: player.name.trim(),
@@ -148,12 +155,21 @@ export function validateCategoryBombSettings(settings: CategoryBombSettings): st
     if (bonusValues.some((value) => !Number.isInteger(value / 100))) errors.push('Pass-time bonus must use 0.1-second increments.')
     if (settings.passTimeBonusMinMs > settings.passTimeBonusMaxMs) errors.push('Minimum pass-time bonus cannot exceed maximum.')
   }
+  if (!['hidden', 'number', 'circle', 'both'].includes(settings.timerDisplay)) errors.push('Choose a valid timer display.')
+  const fuseValues = [settings.fuseMinSeconds, settings.fuseMaxSeconds]
+  if (fuseValues.some((value) => !Number.isFinite(value))) {
+    errors.push('Fuse time must be a finite number.')
+  } else {
+    if (fuseValues.some((value) => value < 1 || value > 600)) errors.push('Fuse time must stay between 1 and 600 seconds.')
+    if (fuseValues.some((value) => !Number.isInteger(value))) errors.push('Fuse time must use whole seconds.')
+    if (settings.fuseMinSeconds > settings.fuseMaxSeconds) errors.push('Minimum fuse time cannot exceed maximum.')
+  }
   return errors
 }
 
-export function sampleCategoryBombDurationMs(playerCount: number, random: () => number = Math.random): number {
-  const minimum = 20 + 3 * playerCount
-  const maximum = 30 + 5 * playerCount
+export function sampleCategoryBombDurationMs(settings: CategoryBombSettings, random: () => number = Math.random): number {
+  const minimum = settings.fuseMinSeconds
+  const maximum = settings.fuseMaxSeconds
   return (minimum + Math.floor(clampRandom(random()) * (maximum - minimum + 1))) * 1_000
 }
 
@@ -219,7 +235,7 @@ export function armCategoryBombRound(round: CategoryBombRound, random: () => num
     phase: 'ACTIVE',
     currentPlayerId: queue[0],
     remainingCyclePlayerIds: round.settings.turnPolicy === 'fair-cycle' ? queue.slice(1) : [],
-    deadlineMs: now + sampleCategoryBombDurationMs(round.settings.players.length, random),
+    deadlineMs: now + sampleCategoryBombDurationMs(round.settings, random),
     extensionGrantedMs: 0,
     lastAppliedPassBonusMs: 0,
     actionToken: round.actionToken + 1,

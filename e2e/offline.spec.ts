@@ -65,9 +65,11 @@ test('an active Category Bomb game recovers after an offline reload', async ({ p
   }
   await page.getByRole('checkbox', { name: /Sound/ }).uncheck()
   await page.getByRole('checkbox', { name: /Haptics/ }).uncheck()
+  await page.getByRole('radio', { name: 'Number', exact: true }).check()
   await page.getByRole('button', { name: 'Arrange players' }).click()
   await page.getByRole('button', { name: 'Arm bomb' }).click()
   await expect(page.getByTestId('category-bomb-arrow')).toBeVisible()
+  await expect(page.getByRole('timer')).toBeVisible()
 
   await page.evaluate(async () => { await navigator.serviceWorker.ready })
   await page.reload()
@@ -77,6 +79,7 @@ test('an active Category Bomb game recovers after an offline reload', async ({ p
   await expect(page.getByRole('heading', { name: 'MoldyParty' })).toHaveCount(0)
   await expect(page.getByTestId('category-bomb-arrow')).toBeVisible()
   await expect(page.getByRole('button', { name: /Accept .* answer and pass/ })).toBeVisible()
+  await expect(page.getByRole('timer')).toBeVisible()
 })
 
 test('Name Roulette can pick a winner after an offline reload', async ({ page, context }) => {
