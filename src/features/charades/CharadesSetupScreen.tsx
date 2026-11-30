@@ -174,7 +174,7 @@ export default function CharadesSetupScreen({ onBack, onManagePacks, preferredPa
       <div className="rule-groups">
         <fieldset className="rule-group"><legend>Device</legend>
           <label className="switch-row"><span><strong>Tilt controls</strong><small>Tap controls always remain available</small></span><input aria-label="Tilt controls" type="checkbox" checked={motionEnabled} onChange={(event) => setMotionEnabled(event.target.checked)} /></label>
-          <label className="switch-row"><span><strong>Sound</strong><small>Generated in the browser</small></span><input type="checkbox" checked={soundEnabled} onChange={(event) => setSoundEnabled(event.target.checked)} /></label>
+          <label className="switch-row"><span><strong>Sound</strong><small>Generated here · applies to all games</small></span><input aria-label="Sound" type="checkbox" checked={soundEnabled} onChange={(event) => setSoundEnabled(event.target.checked)} /></label>
           <label className="switch-row"><span><strong>Haptics</strong><small>When supported</small></span><input type="checkbox" checked={hapticsEnabled} onChange={(event) => setHapticsEnabled(event.target.checked)} /></label>
           <label className="switch-row"><span><strong>No repeat words</strong><small>Remember used cards on this device</small></span><input type="checkbox" checked={noRepeatEnabled} onChange={(event) => setNoRepeatEnabled(event.target.checked)} /></label>
           {selectedPack && <button className="text-button" type="button" onClick={() => noRepeatHistory.clear(selectedPack.id)}>Reset used words</button>}

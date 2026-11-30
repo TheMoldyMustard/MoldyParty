@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
 import App from '../../App'
@@ -8,10 +8,28 @@ import type { GameSetupInput } from '../../domain/types'
 import { gameStore } from '../../store/gameStore'
 import { packRepository } from '../packs/packDb'
 import DiscussionScreen from './DiscussionScreen'
+import type { ImpostorAudioController } from './useImpostorAudio'
 
-async function openConfiguredLobby() {
+function recordingImpostorAudio() {
+  const events: string[] = []
+  const controller: ImpostorAudioController = {
+    async startRound() { events.push('round-start') },
+    async handoff() { events.push('handoff') },
+    async discussionStarted() { events.push('discussion-start') },
+    tickDiscussion(second) { events.push(`tick-${second}`) },
+    async votingStarted() { events.push('voting-start') },
+    async voteLocked() { events.push('vote-locked') },
+    async roundResult() { events.push('round-result') },
+    setEnabled(enabled) { events.push(`enabled-${enabled}`) },
+    resetRound() { events.push('reset') },
+    async stop() {},
+  }
+  return { controller, events }
+}
+
+async function openConfiguredLobby(impostorAudioController?: ImpostorAudioController) {
   const user = userEvent.setup()
-  render(<App />)
+  render(<App impostorAudioController={impostorAudioController} />)
   await user.click(screen.getByRole('button', { name: /open impostor/i }))
   await user.click(screen.getByRole('button', { name: 'Create new session' }))
   await user.type(screen.getByLabelText('Session name'), 'Session 1')
@@ -241,7 +259,12 @@ describe('Impostor game interface', () => {
   })
 
   it('plays a full private round through voting and result reveal', async () => {
-    const user = await openConfiguredLobby()
+    const audio = recordingImpostorAudio()
+    const user = await openConfiguredLobby(audio.controller)
+    expect(screen.getByRole('checkbox', { name: 'Sound' })).toBeChecked()
+    await user.click(screen.getByRole('checkbox', { name: 'Sound' }))
+    expect(screen.getByRole('checkbox', { name: 'Sound' })).not.toBeChecked()
+    await user.click(screen.getByRole('checkbox', { name: 'Sound' }))
     await user.click(screen.getByRole('button', { name: 'Start secret round' }))
 
     await revealAndConfirm(user, 'Alex')
@@ -274,6 +297,18 @@ describe('Impostor game interface', () => {
     expect(screen.getByRole('button', { name: 'Group Vote' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Change category' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Return to sessions' })).toBeInTheDocument()
+    expect(audio.events).toEqual([
+      'enabled-false',
+      'enabled-true',
+      'round-start',
+      'handoff',
+      'handoff',
+      'discussion-start',
+      'voting-start',
+      'vote-locked',
+      'vote-locked',
+      'round-result',
+    ])
   })
 
   it.each([undefined, 'missing-player'])('keeps the discussion usable when a saved starter id is %s', (discussionStarterPlayerId) => {
@@ -303,10 +338,41 @@ describe('Impostor game interface', () => {
       },
     })
 
-    render(<DiscussionScreen />)
+    render(<DiscussionScreen audio={recordingImpostorAudio().controller} />)
 
     expect(screen.getByRole('heading', { name: 'Discussion time' })).toBeInTheDocument()
     expect(screen.queryByText(/starts the discussion/)).not.toBeInTheDocument()
+  })
+
+  it('sounds each final discussion second only while the timer is running', () => {
+    const audio = recordingImpostorAudio()
+    const setup: GameSetupInput = {
+      playerNames: ['Alex', 'Blair', 'Casey'],
+      impostorCount: 1,
+      pack: { id: 'timer-sound', packName: 'Timer Sound', category: 'Test', source: 'builtIn', items: [{ word: 'Moon', hint: 'Orbit' }] },
+      hintsEnabled: true,
+      jesterEnabled: false,
+      outlierEnabled: false,
+      outlierHintsEnabled: false,
+      absoluteVotingEnabled: false,
+      discussionDurationSeconds: 10,
+    }
+    gameStore.setState({
+      setup,
+      game: { ...createRound(setup, () => 0), phase: 'DISCUSSION' },
+      discussionRemainingSeconds: 10,
+      discussionDeadlineMs: Date.now() + 10_000,
+      isDiscussionTimerRunning: true,
+    })
+
+    render(<DiscussionScreen audio={audio.controller} />)
+    expect(audio.events).toEqual(['tick-10'])
+
+    act(() => gameStore.setState({ discussionRemainingSeconds: 9, discussionDeadlineMs: Date.now() + 9_000 }))
+    expect(audio.events).toEqual(['tick-10', 'tick-9'])
+
+    act(() => gameStore.setState({ discussionRemainingSeconds: 8, isDiscussionTimerRunning: false }))
+    expect(audio.events).toEqual(['tick-10', 'tick-9'])
   })
 
   it('uses one collective Group Vote without passing the device', async () => {
@@ -344,6 +410,7 @@ describe('Impostor game interface', () => {
   })
 
   it('reveals every player role and each special-role outcome at round end', () => {
+    const audio = recordingImpostorAudio()
     const setup: GameSetupInput = {
       playerNames: ['Alex', 'Blair', 'Casey', 'Devon', 'Emery'],
       impostorCount: 1,
@@ -377,7 +444,7 @@ describe('Impostor game interface', () => {
       },
     })
 
-    render(<App />)
+    render(<App impostorAudioController={audio.controller} />)
 
     expect(screen.getByRole('heading', { name: 'Casey was voted out' })).toBeInTheDocument()
     expect(screen.getByText('Casey won as Jester')).toBeInTheDocument()
@@ -389,6 +456,7 @@ describe('Impostor game interface', () => {
     expect(roster).toHaveTextContent('CaseyJesterVoted out')
     expect(roster).toHaveTextContent('DevonOutlier')
     expect(roster).toHaveTextContent('EmeryInnocent')
+    expect(audio.events).toEqual([])
   })
 
   it('replays with the same settings from the result screen', async () => {

@@ -1,11 +1,16 @@
 import { useEffect } from 'react'
-import { useGameStore } from '../../store/gameStore'
+import { gameStore, useGameStore } from '../../store/gameStore'
+import type { ImpostorAudioController } from './useImpostorAudio'
 
 function formatTime(seconds: number) {
   return `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`
 }
 
-export default function DiscussionScreen() {
+interface DiscussionScreenProps {
+  audio: ImpostorAudioController
+}
+
+export default function DiscussionScreen({ audio }: DiscussionScreenProps) {
   const game = useGameStore((state) => state.game)!
   const beginVoting = useGameStore((state) => state.beginVoting)
   const remaining = useGameStore((state) => state.discussionRemainingSeconds) ?? 0
@@ -23,6 +28,17 @@ export default function DiscussionScreen() {
     return () => window.clearInterval(timer)
   }, [running, syncTimer])
 
+  useEffect(() => {
+    if (running && remaining >= 1 && remaining <= 10) audio.tickDiscussion(remaining)
+  }, [audio, remaining, running])
+
+  function proceedToVoting() {
+    const before = gameStore.getState().game
+    beginVoting()
+    const after = gameStore.getState().game
+    if (before && after && before !== after && after.phase === 'VOTING') audio.votingStarted()
+  }
+
   return (
     <main className="screen discussion-screen">
       <span className="eyebrow">Everyone can look</span>
@@ -36,7 +52,7 @@ export default function DiscussionScreen() {
         </div>
       ) : <div className="timer-card timer-card--open"><strong>Open discussion</strong><span>No timer this round</span></div>}
       <div className="discussion-tips"><span>Ask specifics</span><span>Watch reactions</span><span>Defend your clues</span></div>
-      <button className="button button--hero" type="button" onClick={beginVoting}>Proceed to voting</button>
+      <button className="button button--hero" type="button" onClick={proceedToVoting}>Proceed to voting</button>
     </main>
   )
 }

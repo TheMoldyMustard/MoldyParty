@@ -1,10 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
-import { useGameStore } from '../../store/gameStore'
+import { gameStore, useGameStore } from '../../store/gameStore'
+import type { ImpostorAudioController } from './useImpostorAudio'
 
 const REVEAL_DISTANCE_PX = 56
 const MAX_COVER_OFFSET_PX = 320
 
-export default function RoleRevealScreen() {
+interface RoleRevealScreenProps {
+  audio: ImpostorAudioController
+}
+
+export default function RoleRevealScreen({ audio }: RoleRevealScreenProps) {
   const game = useGameStore((state) => state.game)!
   const showRole = useGameStore((state) => state.showRole)
   const hideRole = useGameStore((state) => state.hideRole)
@@ -50,6 +55,15 @@ export default function RoleRevealScreen() {
     setHasRevealed(true)
     setCoverOffset(MAX_COVER_OFFSET_PX)
     showRole()
+  }
+
+  function confirmSeenRole() {
+    const before = gameStore.getState().game
+    confirmRole()
+    const after = gameStore.getState().game
+    if (!before || !after || before === after) return
+    if (after.phase === 'DISCUSSION') audio.discussionStarted()
+    else if (after.phase === 'ROLE_REVEAL') audio.handoff()
   }
 
   return (
@@ -101,7 +115,7 @@ export default function RoleRevealScreen() {
         </button>
       </div>
 
-      <button className="button button--secondary" type="button" disabled={!hasRevealed} onClick={confirmRole}>I’ve seen my role</button>
+      <button className="button button--secondary" type="button" disabled={!hasRevealed} onClick={confirmSeenRole}>I’ve seen my role</button>
     </main>
   )
 }

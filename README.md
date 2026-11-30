@@ -36,7 +36,7 @@ Install Playwright's browser once on a new machine with `npx playwright install 
 ### Name Roulette
 
 1. Open **Name Roulette** and enter 2–50 unique names, or choose an existing Impostor, Forehead Charades, or Category Bomb session and copy its player roster onto the wheel.
-2. Edit the copied names if needed, then press **Spin the wheel**. The wheel preselects one name uniformly, rotates to that sector, and displays the full winner name.
+2. Edit the copied names if needed, then press **Spin the wheel**. The wheel preselects one name uniformly, rotates to that sector, and displays the full winner name. Generated spin ticks and a winner flourish follow the global Sound preference; reduced-motion mode skips the tick train.
 3. Select **Spin again** to reuse the same roster. Returning to MoldyParty or reloading clears the roulette draft and result; importing a session is a one-time copy and never changes the saved session.
 
 ### Category Bomb
@@ -56,7 +56,7 @@ The active round, timer preference, fuse range, and wall-clock deadline are stor
 3. **Tilt controls** are enabled by default; switch them off for tap-only play. Press **Start Get Ready** while holding the phone in its neutral forehead position. The first second calibrates motion input; the full three-second countdown also requests landscape and a screen wake lock when the browser supports them.
 4. Follow the guided setup: hold the phone neutral, tilt the phone face up to teach **Correct**, then return to neutral. Recognition compares normalized gravity vectors from the motion sensor, so it does not depend on portrait/landscape Euler-axis selection. During play, repeat that face-up tilt for **Correct** or tilt in the opposite direction for **Pass**. Choose **Continue with taps** if calibration stalls. The landscape request remains best-effort, and the right and left tap zones—and Arrow Right and Arrow Left on desktop—remain available when motion is disabled, denied, or unavailable.
 5. Henyo shows a bilingual category anchor plus optional **Oo / Hindi / Pwede** sound buttons. **Foul (-5s)** shortens the clock without changing the card.
-6. Correct/pass feedback uses generated Web Audio tones, optional vibration, text, and a brief color flash. Sound and haptics can be disabled in setup; no audio files are downloaded.
+6. Correct/pass feedback uses generated Web Audio tones, optional vibration, text, and a brief color flash. Sound and haptics can be disabled in setup; the Sound choice applies to every game and no audio files are downloaded.
 7. The recap preserves every played word in order. Team Relay alternates teams, rotates holders, and totals scores after both teams finish all configured turns.
 
 The current round, deadline, teams, and no-repeat history are stored locally, so an accidental refresh resumes the same game. Finishing returns to the saved-session manager; aborting an unfinished turn requires confirmation and does not add statistics. Motion, wake lock, vibration, and orientation lock are progressive enhancements; unsupported or declined APIs never prevent tap play.
@@ -72,6 +72,7 @@ The current round, deadline, teams, and no-repeat history are stored locally, so
 7. If an Outlier is enabled, pass the device privately to them after voting. They say their guess aloud and enter the same word so the game can validate it. Matching ignores surrounding whitespace and letter case; being voted out does not affect the Outlier's result.
 8. The selected candidate or candidates are revealed. A tie votes out all tied leaders; an all-skipped private ballot eliminates nobody. The secret word, special-role outcomes, every player's role, and the session stats table are then shown.
 9. During any active round, use **Abort game** if the group wants to stop. After confirmation, the unfinished round is discarded and the session returns to setup; completed session statistics are not changed.
+10. Generic generated cues mark round start, handoffs, discussion countdown, voting, and results. Cues never vary by role, secret word, hint, vote, player, or winner, and the global Sound switch can disable them before play.
 
 ## Local sessions and statistics
 
@@ -139,4 +140,4 @@ Supported categories are `person`, `place`, `object`, `animal`, `food`, `pop-cul
 
 ## Offline and privacy notes
 
-MoldyParty does not transmit gameplay, entered roulette names, sensor readings, session statistics, or custom-pack data. Roulette drafts remain only in the current screen and are not persisted. Charades motion events are interpreted only in the browser and are not recorded. Role reveals, ballots, and unfinished Outlier guesses are remasked after privacy is lost or a saved round is restored. Clearing browser storage, using private browsing, deleting a session, or uninstalling with site-data removal can erase local session stats, packs, no-repeat history, and in-progress rounds, so export important packs as JSON. The first visit must be online; subsequent production-build visits can load any game and saved packs from the service worker cache.
+MoldyParty does not transmit gameplay, entered roulette names, sensor readings, session statistics, custom-pack data, or audio content. Game sounds are synthesized locally with Web Audio and add no media download. Roulette drafts remain only in the current screen and are not persisted. Charades motion events are interpreted only in the browser and are not recorded. Role reveals, ballots, and unfinished Outlier guesses are remasked after privacy is lost or a saved round is restored. Clearing browser storage, using private browsing, deleting a session, or uninstalling with site-data removal can erase local session stats, packs, no-repeat history, and in-progress rounds, so export important packs as JSON. The first visit must be online; subsequent production-build visits can load any game and saved packs from the service worker cache.

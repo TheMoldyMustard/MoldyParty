@@ -1,8 +1,13 @@
 import { useEffect } from 'react'
-import { useGameStore } from '../../store/gameStore'
+import { gameStore, useGameStore } from '../../store/gameStore'
 import PassDeviceMask from './PassDeviceMask'
+import type { ImpostorAudioController } from './useImpostorAudio'
 
-export default function OutlierGuessScreen() {
+interface OutlierGuessScreenProps {
+  audio: ImpostorAudioController
+}
+
+export default function OutlierGuessScreen({ audio }: OutlierGuessScreenProps) {
   const game = useGameStore((state) => state.game)!
   const isReady = useGameStore((state) => state.isOutlierGuessReady)
   const pendingGuess = useGameStore((state) => state.pendingOutlierGuess)
@@ -28,6 +33,15 @@ export default function OutlierGuessScreen() {
   }, [hideGuess])
 
   if (!outlier) return null
+
+  function lockGuess() {
+    const before = gameStore.getState().game
+    confirmGuess()
+    const after = gameStore.getState().game
+    if (!before || !after || before === after) return
+    if (after.phase === 'GAME_OVER') audio.roundResult()
+    else audio.handoff()
+  }
 
   if (!isReady) {
     return <PassDeviceMask
@@ -57,7 +71,7 @@ export default function OutlierGuessScreen() {
         className="button button--hero"
         type="button"
         disabled={!pendingGuess.trim()}
-        onClick={confirmGuess}
+        onClick={lockGuess}
       >
         Lock in guess
       </button>

@@ -7,8 +7,11 @@ import {
   validateRouletteNames,
 } from '../../domain/roulette'
 import type { RouletteRosterOption } from './sessionRosters'
+import { usePreferencesStore } from '../../store/preferencesStore'
+import { useRouletteAudio, type RouletteAudioController } from './useRouletteAudio'
 
 interface RouletteScreenProps {
+  audioController?: RouletteAudioController
   onBack: () => void
   rosterOptions?: RouletteRosterOption[]
   random?: () => number
@@ -42,11 +45,16 @@ function visibleWheelLabel(name: string, index: number, count: number) {
 }
 
 export default function RouletteScreen({
+  audioController,
   onBack,
   rosterOptions = [],
   random = Math.random,
   spinDurationMs = 3_500,
 }: RouletteScreenProps) {
+  const defaultAudio = useRouletteAudio()
+  const audio = audioController ?? defaultAudio
+  const soundEnabled = usePreferencesStore((state) => state.soundEnabled)
+  const setSoundEnabled = usePreferencesStore((state) => state.setSoundEnabled)
   const nextDraftId = useRef(2)
   const completionTimer = useRef<number | null>(null)
   const spinToken = useRef(0)
@@ -72,7 +80,8 @@ export default function RouletteScreen({
   useEffect(() => () => {
     spinToken.current += 1
     if (completionTimer.current !== null) window.clearTimeout(completionTimer.current)
-  }, [])
+    audio.cancel()
+  }, [audio])
 
   useEffect(() => {
     if (errors.length > 0) errorRef.current?.focus()
@@ -90,6 +99,7 @@ export default function RouletteScreen({
     setWinner(null)
     setErrors([])
     setAnnouncement('')
+    audio.cancel()
   }
 
   function replaceNames(names: string[]) {
@@ -125,6 +135,7 @@ export default function RouletteScreen({
   function finishSpin(token: number, selectedName: string) {
     if (token !== spinToken.current) return
     completionTimer.current = null
+    audio.finishSpin()
     setSpinning(false)
     setWinner(selectedName)
     setAnnouncement(`The wheel picked ${selectedName}.`)
@@ -147,6 +158,7 @@ export default function RouletteScreen({
     setSpinning(true)
     const token = ++spinToken.current
     const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+    void audio.startSpin(reducedMotion ? 0 : spinDurationMs, reducedMotion)
     completionTimer.current = window.setTimeout(
       () => finishSpin(token, result.names[selectedIndex]),
       reducedMotion ? 0 : spinDurationMs,
@@ -154,7 +166,7 @@ export default function RouletteScreen({
   }
 
   return <main className="screen screen--roulette">
-    <nav className="topbar"><button className="text-button" type="button" onClick={onBack}>← MoldyParty</button><span>Quick picker</span></nav>
+    <nav className="topbar"><button className="text-button" type="button" onClick={() => { audio.cancel(); onBack() }}>← MoldyParty</button><span>Quick picker</span></nav>
     <header className="screen-heading"><span className="eyebrow">Leave it to chance</span><h1 ref={headingRef} tabIndex={-1}>Name Roulette</h1><p>Enter names or borrow a saved session roster, then spin to pick one.</p></header>
 
     <div className="roulette-layout">
@@ -187,6 +199,9 @@ export default function RouletteScreen({
           </div>)}
         </div>
         <button className="button button--secondary button--wide" type="button" aria-label="Add name" disabled={spinning || drafts.length >= MAX_ROULETTE_NAMES} onClick={addName}>＋ Add name</button>
+        <fieldset className="rule-group"><legend>Device</legend>
+          <label className="switch-row"><span><strong>Sound</strong><small>Generated here · applies to all games</small></span><input aria-label="Sound" type="checkbox" checked={soundEnabled} onChange={(event) => { setSoundEnabled(event.target.checked); audio.setEnabled(event.target.checked) }} /></label>
+        </fieldset>
         {errors.length > 0 && <div className="error-box" role="alert" tabIndex={-1} ref={errorRef}>{errors.map((error) => <p key={error}>{error}</p>)}</div>}
       </section>
 

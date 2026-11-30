@@ -23,6 +23,7 @@ import { categoryBombStore, useCategoryBombStore } from './store/categoryBombSto
 import type { CategoryBombTimerDisplay, CategoryBombTurnPolicy } from './domain/categoryBomb'
 import RouletteScreen from './features/roulette/RouletteScreen'
 import { createRouletteRosterOptions } from './features/roulette/sessionRosters'
+import { useImpostorAudio, type ImpostorAudioController } from './features/game/useImpostorAudio'
 
 type AppView = 'home' | 'sessions' | 'lobby' | 'packs' | 'charades-sessions' | 'charades' | 'charades-packs' | 'category-bomb-sessions' | 'category-bomb' | 'roulette'
 type CategoryBombDraft = {
@@ -36,7 +37,13 @@ type CategoryBombDraft = {
   fuseMaxSeconds: number
 }
 
-function AppContent() {
+interface AppProps {
+  impostorAudioController?: ImpostorAudioController
+}
+
+function AppContent({ impostorAudioController }: AppProps) {
+  const defaultImpostorAudio = useImpostorAudio()
+  const impostorAudio = impostorAudioController ?? defaultImpostorAudio
   const [view, setView] = useState<AppView>('home')
   const [lobbyDraft, setLobbyDraft] = useState<LobbyDraft | null>(null)
   const [preferredPackId, setPreferredPackId] = useState<string | null>(null)
@@ -114,18 +121,19 @@ function AppContent() {
   />
 
   if (activeGame === 'impostor' && game?.phase === 'GAME_OVER') return <GameOverScreen
-    onChangeCategory={() => { changeCategory(); setLobbyDraft(null); setView('lobby') }}
-    onReturnToSessions={() => { returnToLobby(); setView('sessions') }}
+    audio={impostorAudio}
+    onChangeCategory={() => { void impostorAudio.stop(); changeCategory(); setLobbyDraft(null); setView('lobby') }}
+    onReturnToSessions={() => { void impostorAudio.stop(); returnToLobby(); setView('sessions') }}
   />
 
   let activeGameScreen: ReactNode = null
-  if (activeGame === 'impostor' && game?.phase === 'ROLE_REVEAL') activeGameScreen = <RoleRevealScreen key={game.currentRevealIndex} />
-  if (activeGame === 'impostor' && game?.phase === 'DISCUSSION') activeGameScreen = <DiscussionScreen />
-  if (activeGame === 'impostor' && game?.phase === 'VOTING') activeGameScreen = <VotingScreen />
-  if (activeGame === 'impostor' && game?.phase === 'OUTLIER_GUESS') activeGameScreen = <OutlierGuessScreen />
+  if (activeGame === 'impostor' && game?.phase === 'ROLE_REVEAL') activeGameScreen = <RoleRevealScreen audio={impostorAudio} key={game.currentRevealIndex} />
+  if (activeGame === 'impostor' && game?.phase === 'DISCUSSION') activeGameScreen = <DiscussionScreen audio={impostorAudio} />
+  if (activeGame === 'impostor' && game?.phase === 'VOTING') activeGameScreen = <VotingScreen audio={impostorAudio} />
+  if (activeGame === 'impostor' && game?.phase === 'OUTLIER_GUESS') activeGameScreen = <OutlierGuessScreen audio={impostorAudio} />
   if (activeGameScreen) return <>
     {activeGameScreen}
-    <AbortGameDialog onConfirm={() => { abortGame(); setView('sessions') }} />
+    <AbortGameDialog onConfirm={() => { void impostorAudio.stop(); abortGame(); setView('sessions') }} />
   </>
 
   if (view === 'roulette') return <RouletteScreen rosterOptions={rouletteRosterOptions} onBack={() => setView('home')} />
@@ -138,7 +146,7 @@ function AppContent() {
       if (!gameStore.getState().game) setView('lobby')
     }}
   />
-  if (view === 'lobby') return <LobbyScreen draft={lobbyDraft} preferredPackId={preferredPackId} onPreferredPackApplied={() => setPreferredPackId(null)} notice={lobbyNotice} onDraftChange={setLobbyDraft} onBack={() => setView('sessions')} onManagePacks={() => setView('packs')} rosterLocked={activeSessionId !== null} />
+  if (view === 'lobby') return <LobbyScreen audio={impostorAudio} draft={lobbyDraft} preferredPackId={preferredPackId} onPreferredPackApplied={() => setPreferredPackId(null)} notice={lobbyNotice} onDraftChange={setLobbyDraft} onBack={() => setView('sessions')} onManagePacks={() => setView('packs')} rosterLocked={activeSessionId !== null} />
   if (view === 'packs') return <main className="screen"><nav className="topbar"><button className="text-button" onClick={() => setView('lobby')}>← Back to setup</button></nav><PackManager onImported={(packId) => { setPreferredPackId(packId); setLobbyNotice('Pack imported and ready in your round.'); setView('lobby') }} /></main>
   if (view === 'charades-sessions') return <CharadesSessionManagerScreen
     notice={charadesRecoveryNotice}
@@ -274,8 +282,8 @@ function AppContent() {
   )
 }
 
-function App() {
-  return <><AppContent /><InstallPrompt /><UpdatePrompt /></>
+function App({ impostorAudioController }: AppProps) {
+  return <><AppContent impostorAudioController={impostorAudioController} /><InstallPrompt /><UpdatePrompt /></>
 }
 
 export default App

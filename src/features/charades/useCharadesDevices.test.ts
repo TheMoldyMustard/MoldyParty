@@ -33,7 +33,7 @@ function dependencies(overrides: Partial<CharadesDeviceControllerDependencies> =
     wakeLock: { acquire: vi.fn().mockResolvedValue(false), release: vi.fn(), isHeld: vi.fn() },
     lockLandscape: vi.fn().mockResolvedValue(false),
     unlockOrientation: vi.fn(),
-    audio: { unlock: vi.fn(), play: vi.fn(), playCountdown: vi.fn(), setEnabled: vi.fn(), dispose: vi.fn() },
+    audio: { unlock: vi.fn(), play: vi.fn(), playCountdown: vi.fn(), resetCountdown: vi.fn(), setEnabled: vi.fn(), dispose: vi.fn() },
     vibrationNavigator: {},
     recognizer: createTiltRecognizer(),
     onOutcome: vi.fn().mockReturnValue(true),
@@ -48,7 +48,7 @@ describe('Charades device controller', () => {
     const requestPermission = vi.fn().mockResolvedValue('granted')
     const controller = createCharadesDeviceController(dependencies({
       requestPermission,
-      audio: { unlock: vi.fn(() => audioUnlock.then(() => true)), play: vi.fn(), playCountdown: vi.fn(), setEnabled: vi.fn(), dispose: vi.fn() },
+      audio: { unlock: vi.fn(() => audioUnlock.then(() => true)), play: vi.fn(), playCountdown: vi.fn(), resetCountdown: vi.fn(), setEnabled: vi.fn(), dispose: vi.fn() },
     }))
 
     const starting = controller.start({ motionEnabled: true, soundEnabled: true, hapticsEnabled: false })
@@ -63,7 +63,7 @@ describe('Charades device controller', () => {
     const onOutcome = vi.fn().mockReturnValue(true)
     const audio = {
       unlock: vi.fn().mockResolvedValue(true), play: vi.fn().mockReturnValue(true),
-      playCountdown: vi.fn(), setEnabled: vi.fn(), dispose: vi.fn(),
+      playCountdown: vi.fn(), resetCountdown: vi.fn(), setEnabled: vi.fn(), dispose: vi.fn(),
     }
     const vibrate = vi.fn().mockReturnValue(true)
     const controller = createCharadesDeviceController(dependencies({
