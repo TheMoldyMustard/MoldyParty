@@ -1,7 +1,12 @@
-import { useGameStore } from '../../store/gameStore'
+import { gameStore, useGameStore } from '../../store/gameStore'
 import PassDeviceMask from './PassDeviceMask'
+import type { ImpostorAudioController } from './useImpostorAudio'
 
-export default function VotingScreen() {
+interface VotingScreenProps {
+  audio: ImpostorAudioController
+}
+
+export default function VotingScreen({ audio }: VotingScreenProps) {
   const game = useGameStore((state) => state.game)!
   const isVoteReady = useGameStore((state) => state.isVoteReady)
   const pendingVote = useGameStore((state) => state.pendingVote)
@@ -12,6 +17,15 @@ export default function VotingScreen() {
   const voter = game.players[game.currentVoterIndex]
   const selectedIds = Array.isArray(pendingVote) ? pendingVote : []
   const isGroupVote = game.absoluteVotingEnabled
+
+  function lockVote() {
+    const before = gameStore.getState().game
+    confirmVote()
+    const after = gameStore.getState().game
+    if (!before || !after || before === after) return
+    if (after.phase === 'GAME_OVER') audio.roundResult()
+    else audio.voteLocked()
+  }
 
   if (!isVoteReady && !isGroupVote) {
     return <PassDeviceMask
@@ -37,7 +51,7 @@ export default function VotingScreen() {
         ))}
         {!isGroupVote && <button aria-pressed={pendingVote === null} className={`skip ${pendingVote === null ? 'selected' : ''}`} type="button" onClick={() => castVote(null)}>Skip vote</button>}
       </div>
-      <button className="button button--hero" type="button" disabled={pendingVote === undefined || (Array.isArray(pendingVote) && pendingVote.length === 0)} onClick={confirmVote}>{isGroupVote ? 'Decide the vote' : 'Lock in vote'}</button>
+      <button className="button button--hero" type="button" disabled={pendingVote === undefined || (Array.isArray(pendingVote) && pendingVote.length === 0)} onClick={lockVote}>{isGroupVote ? 'Decide the vote' : 'Lock in vote'}</button>
     </main>
   )
 }

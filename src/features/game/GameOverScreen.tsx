@@ -2,13 +2,15 @@ import { useGameStore } from '../../store/gameStore'
 import { calculateSpecialRoleOutcomes } from '../../domain/game'
 import type { PlayerRole } from '../../domain/types'
 import SessionStatsTable from './SessionStatsTable'
+import type { ImpostorAudioController } from './useImpostorAudio'
 
 interface GameOverScreenProps {
+  audio: ImpostorAudioController
   onChangeCategory: () => void
   onReturnToSessions: () => void
 }
 
-export default function GameOverScreen({ onChangeCategory, onReturnToSessions }: GameOverScreenProps) {
+export default function GameOverScreen({ audio, onChangeCategory, onReturnToSessions }: GameOverScreenProps) {
   const game = useGameStore((state) => state.game)!
   const playAgain = useGameStore((state) => state.playAgain)
   const activeSessionId = useGameStore((state) => state.activeSessionId)
@@ -34,6 +36,11 @@ export default function GameOverScreen({ onChangeCategory, onReturnToSessions }:
     : eliminated.some((player) => player.role === 'JESTER')
       ? 'The Jester got their wish.'
       : 'They were not an impostor.'
+
+  function replay(options?: { absoluteVotingEnabled?: boolean }) {
+    playAgain(options)
+    void audio.startRound()
+  }
 
   return (
     <main className="screen result-screen">
@@ -71,8 +78,8 @@ export default function GameOverScreen({ onChangeCategory, onReturnToSessions }:
         <SessionStatsTable session={session} />
       </section>}
       <div className="result-actions">
-        <button className="button button--hero" type="button" onClick={() => playAgain()}>Play again</button>
-        <button className="button button--secondary" type="button" onClick={() => playAgain({ absoluteVotingEnabled: true })}>Group Vote</button>
+        <button className="button button--hero" type="button" onClick={() => replay()}>Play again</button>
+        <button className="button button--secondary" type="button" onClick={() => replay({ absoluteVotingEnabled: true })}>Group Vote</button>
         <button className="button button--secondary" type="button" onClick={onChangeCategory}>Change category</button>
         <button className="text-button" type="button" onClick={onReturnToSessions}>Return to sessions</button>
       </div>

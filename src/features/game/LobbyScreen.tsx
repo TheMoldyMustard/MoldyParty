@@ -5,8 +5,10 @@ import { isPackUsableFor } from '../../domain/packCompatibility'
 import type { GameSetupInput, WordPack } from '../../domain/types'
 import { packRepository } from '../packs/packDb'
 import { useGameStore } from '../../store/gameStore'
+import { usePreferencesStore } from '../../store/preferencesStore'
 import CategoryPicker from './CategoryPicker'
 import PlayerEditor from './PlayerEditor'
+import type { ImpostorAudioController } from './useImpostorAudio'
 
 export interface LobbyDraft {
   playerNames: string[]
@@ -22,6 +24,7 @@ export interface LobbyDraft {
 }
 
 interface LobbyScreenProps {
+  audio: ImpostorAudioController
   draft: LobbyDraft | null
   onDraftChange: (draft: LobbyDraft) => void
   onBack: () => void
@@ -47,10 +50,12 @@ function draftFromSetup(setup: GameSetupInput | null): LobbyDraft {
   }
 }
 
-export default function LobbyScreen({ draft: savedDraft, onDraftChange, onBack, onManagePacks, preferredPackId, onPreferredPackApplied, notice, rosterLocked = false }: LobbyScreenProps) {
+export default function LobbyScreen({ audio, draft: savedDraft, onDraftChange, onBack, onManagePacks, preferredPackId, onPreferredPackApplied, notice, rosterLocked = false }: LobbyScreenProps) {
   const previousSetup = useGameStore((state) => state.setup)
   const lobbyIntent = useGameStore((state) => state.lobbyIntent)
   const startGame = useGameStore((state) => state.startGame)
+  const soundEnabled = usePreferencesStore((state) => state.soundEnabled)
+  const setSoundEnabled = usePreferencesStore((state) => state.setSoundEnabled)
   const [draft, setDraft] = useState<LobbyDraft>(() => savedDraft ?? draftFromSetup(previousSetup))
   const [customPacks, setCustomPacks] = useState<WordPack[]>([])
   const [errors, setErrors] = useState<string[]>([])
@@ -104,7 +109,10 @@ export default function LobbyScreen({ draft: savedDraft, onDraftChange, onBack, 
     }
     const nextErrors = validateSetup(setup)
     setErrors(nextErrors)
-    if (nextErrors.length === 0) startGame(setup)
+    if (nextErrors.length === 0) {
+      startGame(setup)
+      void audio.startRound()
+    }
   }
 
   return (
@@ -135,6 +143,9 @@ export default function LobbyScreen({ draft: savedDraft, onDraftChange, onBack, 
             </fieldset>
             <fieldset className="rule-group"><legend>Voting</legend>
               <label className="switch-row"><span><strong>Group Vote</strong><small>Choose together in one shared ballot</small></span><input aria-label="Group Vote" type="checkbox" checked={draft.absoluteVotingEnabled} onChange={(event) => updateDraft({ ...draft, absoluteVotingEnabled: event.target.checked })} /></label>
+            </fieldset>
+            <fieldset className="rule-group"><legend>Device</legend>
+              <label className="switch-row"><span><strong>Sound</strong><small>Generated here · applies to all games</small></span><input aria-label="Sound" type="checkbox" checked={soundEnabled} onChange={(event) => setSoundEnabled(event.target.checked)} /></label>
             </fieldset>
           </div>
         </section>
