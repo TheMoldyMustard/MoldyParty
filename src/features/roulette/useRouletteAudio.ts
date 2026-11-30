@@ -10,6 +10,7 @@ export interface RouletteScheduler {
 export interface RouletteAudioController {
   startSpin(durationMs: number, reducedMotion: boolean): Promise<void>
   finishSpin(): void
+  setEnabled(enabled: boolean): void
   cancel(): void
   stop(): Promise<void>
 }
@@ -21,21 +22,54 @@ export function createRouletteAudioController(
 ): RouletteAudioController {
   const timers = new Set<number>()
   let generation = 0
+  let activeToken: number | null = null
+  let unlockedToken: number | null = null
+  let finishRequestedToken: number | null = null
+
+  const clearTimers = () => {
+    for (const timer of timers) scheduler.clearTimeout(timer)
+    timers.clear()
+  }
 
   const cancel = () => {
     generation += 1
-    for (const timer of timers) scheduler.clearTimeout(timer)
-    timers.clear()
+    clearTimers()
+    activeToken = null
+    unlockedToken = null
+    finishRequestedToken = null
+  }
+
+  const playWinner = (token: number) => {
+    if (activeToken !== token) return
+    const enabled = getEnabled()
+    audio.setEnabled(enabled)
+    audio.play('roulette-winner')
+    activeToken = null
+    unlockedToken = null
+    finishRequestedToken = null
   }
 
   return {
     async startSpin(durationMs, reducedMotion) {
       cancel()
       const token = generation
+      activeToken = token
       const enabled = getEnabled()
       audio.setEnabled(enabled)
-      if (!enabled) return
-      if (!await audio.unlock() || generation !== token) return
+      if (!enabled) {
+        unlockedToken = token
+        return
+      }
+      const unlocked = await audio.unlock()
+      if (generation !== token || activeToken !== token) return
+      unlockedToken = token
+      if (finishRequestedToken === token) {
+        playWinner(token)
+        return
+      }
+      const stillEnabled = getEnabled()
+      audio.setEnabled(stillEnabled)
+      if (!unlocked || !stillEnabled) return
       audio.play('roulette-start')
       if (reducedMotion || durationMs <= 0) return
 
@@ -53,9 +87,18 @@ export function createRouletteAudioController(
       }
     },
     finishSpin() {
-      cancel()
-      audio.setEnabled(getEnabled())
-      audio.play('roulette-winner')
+      clearTimers()
+      const token = activeToken
+      if (token === null) return
+      if (unlockedToken !== token) {
+        finishRequestedToken = token
+        return
+      }
+      playWinner(token)
+    },
+    setEnabled(enabled) {
+      audio.setEnabled(enabled)
+      if (!enabled) clearTimers()
     },
     cancel,
     async stop() {

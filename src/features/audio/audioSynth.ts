@@ -13,6 +13,7 @@ interface AudioParamLike {
 interface OscillatorLike {
   type: string
   frequency: AudioParamLike
+  onended?: (() => void) | null
   connect(node: unknown): void
   start(time: number): void
   stop(time: number): void
@@ -98,16 +99,40 @@ export function createAudioSynth(
   let context: AudioContextLike | null = null
   let enabled = true
   let lastCountdownSecond: number | null = null
+  const activeOscillators = new Set<OscillatorLike>()
+
+  const stopActiveOscillators = (at: number) => {
+    for (const oscillator of activeOscillators) {
+      try { oscillator.stop(at) } catch { /* already stopped */ }
+    }
+    activeOscillators.clear()
+  }
+
+  const closeContext = async (target: AudioContextLike) => {
+    if (target.state === 'closed') return
+    try { await target.close() } catch { /* best-effort cleanup */ }
+  }
 
   return {
     async unlock() {
       if (!enabled) return false
+      let target: AudioContextLike | null = context
       try {
-        context ??= contextFactory()
-        if (context.state !== 'running') await context.resume()
-        return context.state === 'running'
+        if (!target) {
+          target = contextFactory()
+          context = target
+        }
+        if (target.state !== 'running') await target.resume()
+        if (context !== target) {
+          await closeContext(target)
+          return false
+        }
+        return enabled && target.state === 'running'
       } catch {
-        context = null
+        if (target) {
+          if (context === target) context = null
+          await closeContext(target)
+        }
         return false
       }
     },
@@ -126,6 +151,8 @@ export function createAudioSynth(
           gain.gain.exponentialRampToValueAtTime(0.0001, start + step.duration)
           oscillator.connect(gain)
           gain.connect(context.destination)
+          activeOscillators.add(oscillator)
+          oscillator.onended = () => { activeOscillators.delete(oscillator) }
           oscillator.start(start)
           oscillator.stop(start + step.duration)
         }
@@ -144,19 +171,17 @@ export function createAudioSynth(
     },
     setEnabled(nextEnabled) {
       enabled = nextEnabled
-      if (!enabled) lastCountdownSecond = null
+      if (!enabled) {
+        lastCountdownSecond = null
+        stopActiveOscillators(context?.currentTime ?? 0)
+      }
     },
     async dispose() {
       const current = context
+      stopActiveOscillators(current?.currentTime ?? 0)
       context = null
       lastCountdownSecond = null
-      if (current && current.state !== 'closed') {
-        try {
-          await current.close()
-        } catch {
-          // Audio cleanup is best-effort.
-        }
-      }
+      if (current) await closeContext(current)
     },
   }
 }

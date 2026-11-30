@@ -39,6 +39,24 @@ function fakeScheduler() {
   }
 }
 
+function deferredAudio() {
+  const played: AudioCue[] = []
+  let enabled = true
+  let unlocked = false
+  let resolveUnlock!: (value: boolean) => void
+  const audio: AudioSynth = {
+    unlock: () => new Promise<boolean>((resolve) => {
+      resolveUnlock = (value) => { unlocked = value; resolve(value) }
+    }),
+    play(cue) { if (enabled && unlocked) played.push(cue); return enabled && unlocked },
+    playCountdown() { return false },
+    resetCountdown() {},
+    setEnabled(next) { enabled = next },
+    async dispose() {},
+  }
+  return { audio, played, resolveUnlock(value: boolean) { resolveUnlock(value) } }
+}
+
 describe('Roulette audio controller', () => {
   it('unlocks on spin and schedules a bounded decelerating tick train', async () => {
     const recording = recordingAudio()
@@ -80,5 +98,33 @@ describe('Roulette audio controller', () => {
     expect(scheduler.size).toBe(0)
     await controller.stop()
     expect(recording.disposals).toBe(1)
+  })
+
+  it('plays the reduced-motion winner after a pending first unlock resolves', async () => {
+    const recording = deferredAudio()
+    const scheduler = fakeScheduler()
+    const controller = createRouletteAudioController(recording.audio, () => true, scheduler)
+
+    const starting = controller.startSpin(0, true)
+    controller.finishSpin()
+    recording.resolveUnlock(true)
+    await starting
+
+    expect(recording.played).toEqual(['roulette-winner'])
+  })
+
+  it('does not play a start cue when sound is muted during pending unlock', async () => {
+    const recording = deferredAudio()
+    const scheduler = fakeScheduler()
+    let enabled = true
+    const controller = createRouletteAudioController(recording.audio, () => enabled, scheduler)
+
+    const starting = controller.startSpin(3_500, false)
+    enabled = false
+    recording.resolveUnlock(true)
+    await starting
+
+    expect(recording.played).toEqual([])
+    expect(scheduler.size).toBe(0)
   })
 })

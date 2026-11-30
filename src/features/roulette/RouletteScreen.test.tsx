@@ -9,6 +9,7 @@ function recordingRouletteAudio() {
   const controller: RouletteAudioController = {
     async startSpin(durationMs, reducedMotion) { events.push(`start-${durationMs}-${reducedMotion}`) },
     finishSpin() { events.push('finish') },
+    setEnabled(enabled) { events.push(`enabled-${enabled}`) },
     cancel() { events.push('cancel') },
     async stop() { events.push('stop') },
   }

@@ -9,10 +9,11 @@ function recordingAudio() {
   let resets = 0
   let disposals = 0
   let enabled = true
+  let unlocked = false
   const audio: AudioSynth = {
-    async unlock() { unlocks += 1; return true },
-    play(cue) { if (enabled) played.push(cue); return enabled },
-    playCountdown(second) { if (enabled) countdowns.push(second); return enabled },
+    async unlock() { unlocks += 1; unlocked = true; return true },
+    play(cue) { if (enabled && unlocked) played.push(cue); return enabled && unlocked },
+    playCountdown(second) { if (enabled && unlocked) countdowns.push(second); return enabled && unlocked },
     resetCountdown() { resets += 1 },
     setEnabled(next) { enabled = next },
     async dispose() { disposals += 1 },
@@ -26,13 +27,13 @@ describe('Impostor audio controller', () => {
     const controller = createImpostorAudioController(recording.audio, () => true)
 
     await controller.startRound()
-    controller.handoff()
-    controller.discussionStarted()
-    controller.votingStarted()
-    controller.voteLocked()
-    controller.roundResult()
+    await controller.handoff()
+    await controller.discussionStarted()
+    await controller.votingStarted()
+    await controller.voteLocked()
+    await controller.roundResult()
 
-    expect(recording.unlocks).toBe(1)
+    expect(recording.unlocks).toBe(6)
     expect(recording.resets).toBe(1)
     expect(recording.played).toEqual([
       'round-start',
@@ -64,5 +65,15 @@ describe('Impostor audio controller', () => {
     expect(recording.countdowns).toEqual([10])
     expect(recording.resets).toBe(3)
     expect(recording.disposals).toBe(1)
+  })
+
+  it('unlocks from the next accepted action after a recovered round', async () => {
+    const recording = recordingAudio()
+    const controller = createImpostorAudioController(recording.audio, () => true)
+
+    await controller.handoff()
+
+    expect(recording.unlocks).toBe(1)
+    expect(recording.played).toEqual(['handoff'])
   })
 })

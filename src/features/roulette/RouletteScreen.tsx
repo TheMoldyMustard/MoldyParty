@@ -200,7 +200,7 @@ export default function RouletteScreen({
         </div>
         <button className="button button--secondary button--wide" type="button" aria-label="Add name" disabled={spinning || drafts.length >= MAX_ROULETTE_NAMES} onClick={addName}>＋ Add name</button>
         <fieldset className="rule-group"><legend>Device</legend>
-          <label className="switch-row"><span><strong>Sound</strong><small>Generated here · applies to all games</small></span><input aria-label="Sound" type="checkbox" checked={soundEnabled} onChange={(event) => setSoundEnabled(event.target.checked)} /></label>
+          <label className="switch-row"><span><strong>Sound</strong><small>Generated here · applies to all games</small></span><input aria-label="Sound" type="checkbox" checked={soundEnabled} onChange={(event) => { setSoundEnabled(event.target.checked); audio.setEnabled(event.target.checked) }} /></label>
         </fieldset>
         {errors.length > 0 && <div className="error-box" role="alert" tabIndex={-1} ref={errorRef}>{errors.map((error) => <p key={error}>{error}</p>)}</div>}
       </section>

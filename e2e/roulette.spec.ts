@@ -45,3 +45,28 @@ test('a saved session roster can be copied into the wheel', async ({ page }) => 
   await expect(page.getByRole('textbox', { name: 'Name 3', exact: true })).toHaveValue('Casey')
   await expect(page.getByRole('img', { name: 'Roulette wheel with 3 names' })).toBeVisible()
 })
+
+test('global mute persists between games and unavailable Web Audio never blocks play', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'AudioContext', { configurable: true, value: undefined })
+  })
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Open Name Roulette' }).click()
+  await expect(page.getByRole('checkbox', { name: 'Sound' })).toBeChecked()
+  await page.getByRole('checkbox', { name: 'Sound' }).uncheck()
+  await page.getByRole('button', { name: '← MoldyParty' }).click()
+
+  await page.getByRole('button', { name: 'Open Impostor' }).click()
+  await page.getByRole('button', { name: 'Create new session' }).click()
+  await page.getByLabel('Session name').fill('Silent Crew')
+  await page.getByRole('button', { name: 'Set up session' }).click()
+  await expect(page.getByRole('checkbox', { name: 'Sound' })).not.toBeChecked()
+  await page.getByRole('checkbox', { name: 'Sound' }).check()
+  for (const [index, name] of ['Alex', 'Blair', 'Casey'].entries()) {
+    await page.getByLabel(`Player ${index + 1} name`).fill(name)
+  }
+
+  await page.getByRole('button', { name: 'Start secret round' }).click()
+
+  await expect(page.getByRole('heading', { name: 'Pass to Alex' })).toBeVisible()
+})

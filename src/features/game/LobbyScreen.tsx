@@ -145,7 +145,7 @@ export default function LobbyScreen({ audio, draft: savedDraft, onDraftChange, o
               <label className="switch-row"><span><strong>Group Vote</strong><small>Choose together in one shared ballot</small></span><input aria-label="Group Vote" type="checkbox" checked={draft.absoluteVotingEnabled} onChange={(event) => updateDraft({ ...draft, absoluteVotingEnabled: event.target.checked })} /></label>
             </fieldset>
             <fieldset className="rule-group"><legend>Device</legend>
-              <label className="switch-row"><span><strong>Sound</strong><small>Generated here · applies to all games</small></span><input aria-label="Sound" type="checkbox" checked={soundEnabled} onChange={(event) => setSoundEnabled(event.target.checked)} /></label>
+              <label className="switch-row"><span><strong>Sound</strong><small>Generated here · applies to all games</small></span><input aria-label="Sound" type="checkbox" checked={soundEnabled} onChange={(event) => { setSoundEnabled(event.target.checked); audio.setEnabled(event.target.checked) }} /></label>
             </fieldset>
           </div>
         </section>

@@ -14,12 +14,13 @@ function recordingImpostorAudio() {
   const events: string[] = []
   const controller: ImpostorAudioController = {
     async startRound() { events.push('round-start') },
-    handoff() { events.push('handoff') },
-    discussionStarted() { events.push('discussion-start') },
+    async handoff() { events.push('handoff') },
+    async discussionStarted() { events.push('discussion-start') },
     tickDiscussion(second) { events.push(`tick-${second}`) },
-    votingStarted() { events.push('voting-start') },
-    voteLocked() { events.push('vote-locked') },
-    roundResult() { events.push('round-result') },
+    async votingStarted() { events.push('voting-start') },
+    async voteLocked() { events.push('vote-locked') },
+    async roundResult() { events.push('round-result') },
+    setEnabled(enabled) { events.push(`enabled-${enabled}`) },
     resetRound() { events.push('reset') },
     async stop() {},
   }
@@ -297,6 +298,8 @@ describe('Impostor game interface', () => {
     expect(screen.getByRole('button', { name: 'Change category' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Return to sessions' })).toBeInTheDocument()
     expect(audio.events).toEqual([
+      'enabled-false',
+      'enabled-true',
       'round-start',
       'handoff',
       'handoff',

@@ -68,4 +68,38 @@ describe('shared audio synth', () => {
     await synth.dispose()
     expect(fake.context.close).toHaveBeenCalledTimes(1)
   })
+
+  it('stops already-scheduled cue steps when sound is disabled', async () => {
+    const fake = fakeAudioContext()
+    const synth = createAudioSynth(() => fake.context)
+    await synth.unlock()
+    synth.play('roulette-winner')
+    const naturallyScheduledStops = fake.stops.length
+
+    synth.setEnabled(false)
+
+    expect(fake.stops.length).toBeGreaterThan(naturallyScheduledStops)
+    expect(synth.play('roulette-tick')).toBe(false)
+  })
+
+  it('does not let a stale resume failure clear or leak a replacement context', async () => {
+    const first = fakeAudioContext()
+    const second = fakeAudioContext()
+    second.context.state = 'running'
+    let rejectFirst!: (reason?: unknown) => void
+    first.context.resume = vi.fn(() => new Promise<void>((_resolve, reject) => { rejectFirst = reject }))
+    const contexts = [first.context, second.context]
+    const synth = createAudioSynth(() => contexts.shift()!)
+
+    const staleUnlock = synth.unlock()
+    await synth.dispose()
+    expect(await synth.unlock()).toBe(true)
+    rejectFirst(new Error('stale resume failed'))
+
+    expect(await staleUnlock).toBe(false)
+    expect(synth.play('correct')).toBe(true)
+    expect(first.context.close).toHaveBeenCalledTimes(1)
+    await synth.dispose()
+    expect(second.context.close).toHaveBeenCalledTimes(1)
+  })
 })

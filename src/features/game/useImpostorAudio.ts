@@ -4,12 +4,13 @@ import { createAudioSynth, type AudioSynth } from '../audio/audioSynth'
 
 export interface ImpostorAudioController {
   startRound(): Promise<void>
-  handoff(): void
-  discussionStarted(): void
+  handoff(): Promise<void>
+  discussionStarted(): Promise<void>
   tickDiscussion(second: number): void
-  votingStarted(): void
-  voteLocked(): void
-  roundResult(): void
+  votingStarted(): Promise<void>
+  voteLocked(): Promise<void>
+  roundResult(): Promise<void>
+  setEnabled(enabled: boolean): void
   resetRound(): void
   stop(): Promise<void>
 }
@@ -18,9 +19,13 @@ export function createImpostorAudioController(
   audio: AudioSynth,
   getEnabled: () => boolean,
 ): ImpostorAudioController {
-  const play = (cue: Parameters<AudioSynth['play']>[0]) => {
-    audio.setEnabled(getEnabled())
-    audio.play(cue)
+  const playFromGesture = async (cue: Parameters<AudioSynth['play']>[0]) => {
+    const enabled = getEnabled()
+    audio.setEnabled(enabled)
+    if (!enabled || !await audio.unlock()) return
+    const stillEnabled = getEnabled()
+    audio.setEnabled(stillEnabled)
+    if (stillEnabled) audio.play(cue)
   }
 
   return {
@@ -28,18 +33,18 @@ export function createImpostorAudioController(
       const enabled = getEnabled()
       audio.setEnabled(enabled)
       audio.resetCountdown()
-      if (!enabled) return
-      if (await audio.unlock()) audio.play('round-start')
+      if (enabled) await playFromGesture('round-start')
     },
-    handoff() { play('handoff') },
-    discussionStarted() { play('discussion-start') },
+    handoff() { return playFromGesture('handoff') },
+    discussionStarted() { return playFromGesture('discussion-start') },
     tickDiscussion(second) {
       audio.setEnabled(getEnabled())
       audio.playCountdown(second)
     },
-    votingStarted() { play('voting-start') },
-    voteLocked() { play('vote-locked') },
-    roundResult() { play('round-result') },
+    votingStarted() { return playFromGesture('voting-start') },
+    voteLocked() { return playFromGesture('vote-locked') },
+    roundResult() { return playFromGesture('round-result') },
+    setEnabled(enabled) { audio.setEnabled(enabled) },
     resetRound() { audio.resetCountdown() },
     async stop() { await audio.dispose() },
   }
