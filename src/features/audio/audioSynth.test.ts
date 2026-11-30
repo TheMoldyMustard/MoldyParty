@@ -3,6 +3,7 @@ import { createAudioSynth } from './audioSynth'
 
 function fakeAudioContext() {
   const starts: number[] = []
+  const stops: number[] = []
   const frequencies: number[] = []
   const parameter = () => ({
     setValueAtTime: vi.fn((value: number) => { frequencies.push(value) }),
@@ -19,40 +20,51 @@ function fakeAudioContext() {
       frequency: parameter(),
       connect: vi.fn(),
       start: vi.fn((time: number) => { starts.push(time) }),
-      stop: vi.fn(),
+      stop: vi.fn((time: number) => { stops.push(time) }),
     })),
     createGain: vi.fn(() => ({ gain: parameter(), connect: vi.fn() })),
   }
-  return { context, starts, frequencies }
+  return { context, frequencies, starts, stops }
 }
 
-describe('audio synth', () => {
-  it('unlocks from a gesture and synthesizes distinct cues without media assets', async () => {
+describe('shared audio synth', () => {
+  it('unlocks from a gesture and schedules finite multi-step game cues', async () => {
     const fake = fakeAudioContext()
     const synth = createAudioSynth(() => fake.context)
 
-    expect(synth.play('correct')).toBe(false)
+    expect(synth.play('round-start')).toBe(false)
     expect(await synth.unlock()).toBe(true)
-    expect(synth.play('correct')).toBe(true)
-    expect(synth.play('pass')).toBe(true)
-    expect(synth.play('bomb-accept')).toBe(true)
-    expect(synth.play('explode')).toBe(true)
+    expect(synth.play('round-start')).toBe(true)
+    expect(synth.play('roulette-winner')).toBe(true)
 
     expect(fake.context.resume).toHaveBeenCalledTimes(1)
-    expect(new Set(fake.frequencies).size).toBeGreaterThan(1)
-    expect(fake.starts).toHaveLength(4)
+    expect(fake.starts.length).toBeGreaterThanOrEqual(4)
+    expect(fake.stops).toHaveLength(fake.starts.length)
+    expect(new Set(fake.frequencies).size).toBeGreaterThan(2)
   })
 
-  it('ticks once per countdown second and stops immediately when disabled or disposed', async () => {
+  it('can reset countdown de-duplication between rounds', async () => {
     const fake = fakeAudioContext()
     const synth = createAudioSynth(() => fake.context)
     await synth.unlock()
 
     expect(synth.playCountdown(10)).toBe(true)
     expect(synth.playCountdown(10)).toBe(false)
-    expect(synth.playCountdown(9)).toBe(true)
+    synth.resetCountdown()
+    expect(synth.playCountdown(10)).toBe(true)
+  })
+
+  it('keeps unsupported, disabled, and disposed audio non-blocking', async () => {
+    const unsupported = createAudioSynth(() => { throw new Error('unsupported') })
+    expect(await unsupported.unlock()).toBe(false)
+    expect(unsupported.play('correct')).toBe(false)
+
+    const fake = fakeAudioContext()
+    const synth = createAudioSynth(() => fake.context)
+    await synth.unlock()
     synth.setEnabled(false)
-    expect(synth.playCountdown(8)).toBe(false)
+    expect(synth.play('correct')).toBe(false)
+    await synth.dispose()
     await synth.dispose()
     expect(fake.context.close).toHaveBeenCalledTimes(1)
   })

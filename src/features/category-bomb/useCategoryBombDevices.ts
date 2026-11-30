@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { usePreferencesStore } from '../../store/preferencesStore'
-import { createAudioSynth } from '../charades/audioSynth'
+import { createAudioSynth } from '../audio/audioSynth'
 import { createWakeLockManager, type WakeLockLike } from '../charades/wakeLock'
 
 export interface CategoryBombDeviceController {

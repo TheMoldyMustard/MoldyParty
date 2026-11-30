@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { CharadesOutcome } from '../../domain/charades'
-import { createAudioSynth, type AudioCue, type AudioSynth } from './audioSynth'
+import { createAudioSynth, type AudioCue, type AudioSynth } from '../audio/audioSynth'
 import { vibrateForOutcome, type VibrationNavigatorLike } from './haptics'
 import { getOrientationAngle, lockLandscape as requestLandscape, unlockOrientation as releaseOrientation } from './orientationLock'
 import { requestSensorPermission as requestBrowserSensor, type SensorConstructorLike, type SensorPermissionStatus } from './sensorPermission'
