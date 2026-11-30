@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import { usePreferencesStore } from '../../store/preferencesStore'
+import { useEffect, useState } from 'react'
+import { preferencesStore } from '../../store/preferencesStore'
 import { createAudioSynth, type AudioSynth } from '../audio/audioSynth'
 
 export interface ImpostorAudioController {
@@ -46,10 +46,10 @@ export function createImpostorAudioController(
 }
 
 export function useImpostorAudio(): ImpostorAudioController {
-  const soundEnabled = usePreferencesStore((state) => state.soundEnabled)
-  const enabledRef = useRef(soundEnabled)
-  enabledRef.current = soundEnabled
-  const [controller] = useState(() => createImpostorAudioController(createAudioSynth(), () => enabledRef.current))
+  const [controller] = useState(() => createImpostorAudioController(
+    createAudioSynth(),
+    () => preferencesStore.getState().soundEnabled,
+  ))
   useEffect(() => () => { void controller.stop() }, [controller])
   return controller
 }

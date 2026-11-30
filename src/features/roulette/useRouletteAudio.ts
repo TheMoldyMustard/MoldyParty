@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import { usePreferencesStore } from '../../store/preferencesStore'
+import { useEffect, useState } from 'react'
+import { preferencesStore } from '../../store/preferencesStore'
 import { createAudioSynth, type AudioSynth } from '../audio/audioSynth'
 
 export interface RouletteScheduler {
@@ -66,10 +66,10 @@ export function createRouletteAudioController(
 }
 
 export function useRouletteAudio(): RouletteAudioController {
-  const soundEnabled = usePreferencesStore((state) => state.soundEnabled)
-  const enabledRef = useRef(soundEnabled)
-  enabledRef.current = soundEnabled
-  const [controller] = useState(() => createRouletteAudioController(createAudioSynth(), () => enabledRef.current))
+  const [controller] = useState(() => createRouletteAudioController(
+    createAudioSynth(),
+    () => preferencesStore.getState().soundEnabled,
+  ))
   useEffect(() => () => { void controller.stop() }, [controller])
   return controller
 }

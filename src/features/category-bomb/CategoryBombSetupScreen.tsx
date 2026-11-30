@@ -133,7 +133,7 @@ export default function CategoryBombSetupScreen({
         <label className={!passTimeBonusEnabled ? 'field--disabled' : undefined}>Maximum seconds<input aria-label="Maximum seconds" type="number" min="0" max="10" step="0.1" disabled={!passTimeBonusEnabled} value={passTimeBonusMaxSeconds} onChange={(event) => setPassTimeBonusMaxSeconds(event.target.value)} /></label>
       </fieldset>
       <fieldset className="rule-group"><legend>Device</legend>
-        <label className="switch-row"><span><strong>Sound</strong><small>Generated in the browser</small></span><input type="checkbox" checked={soundEnabled} onChange={(event) => setSoundEnabled(event.target.checked)} /></label>
+        <label className="switch-row"><span><strong>Sound</strong><small>Generated here · applies to all games</small></span><input aria-label="Sound" type="checkbox" checked={soundEnabled} onChange={(event) => setSoundEnabled(event.target.checked)} /></label>
         <label className="switch-row"><span><strong>Haptics</strong><small>When supported</small></span><input type="checkbox" checked={hapticsEnabled} onChange={(event) => setHapticsEnabled(event.target.checked)} /></label>
       </fieldset>
     </section>
