@@ -2,6 +2,18 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import RouletteScreen from './RouletteScreen'
+import type { RouletteAudioController } from './useRouletteAudio'
+
+function recordingRouletteAudio() {
+  const events: string[] = []
+  const controller: RouletteAudioController = {
+    async startSpin(durationMs, reducedMotion) { events.push(`start-${durationMs}-${reducedMotion}`) },
+    finishSpin() { events.push('finish') },
+    cancel() { events.push('cancel') },
+    async stop() { events.push('stop') },
+  }
+  return { controller, events }
+}
 
 afterEach(() => {
   vi.useRealTimers()
@@ -60,8 +72,9 @@ describe('Name Roulette screen', () => {
   })
 
   it('shows actionable errors and keeps the draft when names are invalid', async () => {
+    const audio = recordingRouletteAudio()
     const user = userEvent.setup()
-    render(<RouletteScreen onBack={() => undefined} />)
+    render(<RouletteScreen audioController={audio.controller} onBack={() => undefined} />)
 
     await user.type(screen.getByLabelText('Name 1'), 'Alex')
     await user.type(screen.getByLabelText('Name 2'), ' alex ')
@@ -72,6 +85,7 @@ describe('Name Roulette screen', () => {
     expect(screen.getByLabelText('Name 2')).toHaveValue(' alex ')
     expect(screen.queryByRole('heading', { name: /wins/i })).not.toBeInTheDocument()
     expect(screen.queryByRole('img', { name: /Roulette wheel/i })).not.toBeInTheDocument()
+    expect(audio.events.some((event) => event.startsWith('start-'))).toBe(false)
   })
 
   it('preserves pasted input so trimmed length errors can be corrected explicitly', () => {
@@ -89,7 +103,9 @@ describe('Name Roulette screen', () => {
   it('preselects one winner, blocks a second spin, and announces the result', async () => {
     vi.useFakeTimers()
     const random = vi.fn(() => 0.6)
-    render(<RouletteScreen onBack={() => undefined} random={random} spinDurationMs={1_000} />)
+    const audio = recordingRouletteAudio()
+    render(<RouletteScreen audioController={audio.controller} onBack={() => undefined} random={random} spinDurationMs={1_000} />)
+    expect(screen.getByRole('checkbox', { name: 'Sound' })).toBeChecked()
     fireEvent.change(screen.getByLabelText('Name 1'), { target: { value: 'Alex' } })
     fireEvent.change(screen.getByLabelText('Name 2'), { target: { value: 'Blair' } })
 
@@ -98,6 +114,7 @@ describe('Name Roulette screen', () => {
     expect(spin).toBeDisabled()
     expect(screen.getAllByRole('textbox')[0]).toBeDisabled()
     expect(random).toHaveBeenCalledTimes(1)
+    expect(audio.events.at(-1)).toBe('start-1000-false')
 
     act(() => vi.advanceTimersByTime(1_000))
 
@@ -105,6 +122,7 @@ describe('Name Roulette screen', () => {
     expect(screen.getByRole('status')).toHaveTextContent('The wheel picked Blair.')
     expect(random).toHaveBeenCalledTimes(1)
     expect(screen.getByRole('button', { name: 'Spin again' })).toBeEnabled()
+    expect(audio.events.at(-1)).toBe('finish')
   })
 
   it('clears the previous winner when a name changes', async () => {
