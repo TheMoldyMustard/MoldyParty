@@ -83,11 +83,11 @@ export default function CategoryBombSetupScreen({
     appStore.getState().setActiveGame('category-bomb')
   }
 
-  return <main className="screen screen--category-bomb-setup">
+  return <main className="screen screen--category-bomb-setup" data-surface="setup-board">
     <nav className="topbar"><button className="text-button" type="button" onClick={onBack}>← MoldyParty</button><span>New game</span></nav>
     <header className="screen-heading"><span className="eyebrow">Think fast. Pass faster.</span><h1>Category Bomb</h1><p>Name something that fits, tap the bomb, and pass the phone before it explodes.</p></header>
 
-    <section className="setup-section" aria-labelledby="category-bomb-players">
+    <section className="setup-section" data-surface="setup-card" data-state={rosterLocked ? 'locked' : 'editable'} aria-labelledby="category-bomb-players">
       <div className="section-heading"><div><span className="step-number">01</span><h2 id="category-bomb-players">Who’s playing?</h2></div><span className="muted">2 minimum · 24 characters</span></div>
       {rosterLocked && <p className="muted">The roster is locked for this saved session. You can still change the rules for the next bomb.</p>}
       <div className="player-list category-bomb-player-list">
@@ -104,41 +104,41 @@ export default function CategoryBombSetupScreen({
       {!rosterLocked && <button className="button button--secondary button--wide" type="button" aria-label="Add player" onClick={() => setNames((current) => [...current, ''])}>＋ Add player</button>}
     </section>
 
-    <section className="setup-section" aria-labelledby="category-bomb-layout">
+    <section className="setup-section" data-surface="setup-card" aria-labelledby="category-bomb-layout">
       <div className="section-heading"><div><span className="step-number">02</span><h2 id="category-bomb-layout">Screen layout</h2></div></div>
-      <div className={`category-bomb-mode-notice category-bomb-mode-notice--${displayMode}`} aria-live="polite">
+      <div className={`category-bomb-mode-notice category-bomb-mode-notice--${displayMode}`} role="status" aria-label="Screen layout mode" data-surface="mode-notice" data-state={displayMode} aria-live="polite">
         <strong>{displayMode === 'radial' ? 'Radial board' : 'Large group — current name only'}</strong>
         <p>{displayMode === 'radial' ? 'Arrange names around the phone so the arrow points toward each person.' : 'For 13+ players, the arrow and seating board are hidden. Pass the phone to the large name shown.'}</p>
       </div>
     </section>
 
-    <section className="setup-section" aria-labelledby="category-bomb-rules">
+    <section className="setup-section" data-surface="setup-card" aria-labelledby="category-bomb-rules">
       <div className="section-heading"><div><span className="step-number">03</span><h2 id="category-bomb-rules">Turn rules</h2></div></div>
-      <fieldset className="rule-group"><legend>Picking players</legend>
-        <label className="switch-row"><span><strong>Fair cycle</strong><small>Everyone plays once before the list reshuffles</small></span><input type="radio" name="category-turn-policy" checked={turnPolicy === 'fair-cycle'} onChange={() => setTurnPolicy('fair-cycle')} /></label>
-        <label className="switch-row"><span><strong>Chaos</strong><small>Anyone except the current player may be next</small></span><input type="radio" name="category-turn-policy" checked={turnPolicy === 'chaos'} onChange={() => setTurnPolicy('chaos')} /></label>
+      <fieldset className="rule-group" data-surface="rule-card"><legend>Picking players</legend>
+        <label className="switch-row" data-selected={turnPolicy === 'fair-cycle'}><span><strong>Fair cycle</strong><small>Everyone plays once before the list reshuffles</small></span><input type="radio" name="category-turn-policy" checked={turnPolicy === 'fair-cycle'} onChange={() => setTurnPolicy('fair-cycle')} /></label>
+        <label className="switch-row" data-selected={turnPolicy === 'chaos'}><span><strong>Chaos</strong><small>Anyone except the current player may be next</small></span><input type="radio" name="category-turn-policy" checked={turnPolicy === 'chaos'} onChange={() => setTurnPolicy('chaos')} /></label>
       </fieldset>
-      <fieldset className="rule-group"><legend>Bomb timer</legend>
+      <fieldset className="rule-group" data-surface="rule-card"><legend>Bomb timer</legend>
         <p className="muted">Choose how much of the random fuse players can see.</p>
-        <label className="switch-row"><span><strong>Hidden</strong><small>Keep the explosion unpredictable</small></span><input aria-label="Hidden" type="radio" name="category-timer-display" checked={timerDisplay === 'hidden'} onChange={() => setTimerDisplay('hidden')} /></label>
-        <label className="switch-row"><span><strong>Number</strong><small>Show whole seconds remaining</small></span><input aria-label="Number" type="radio" name="category-timer-display" checked={timerDisplay === 'number'} onChange={() => setTimerDisplay('number')} /></label>
-        <label className="switch-row"><span><strong>Circle</strong><small>Show a ring that depletes with the fuse</small></span><input aria-label="Circle" type="radio" name="category-timer-display" checked={timerDisplay === 'circle'} onChange={() => setTimerDisplay('circle')} /></label>
-        <label className="switch-row"><span><strong>Number and circle</strong><small>Show both countdown styles</small></span><input aria-label="Number and circle" type="radio" name="category-timer-display" checked={timerDisplay === 'both'} onChange={() => setTimerDisplay('both')} /></label>
-        <label>Fuse minimum seconds<input aria-label="Fuse minimum seconds" type="number" min="1" max="600" step="1" value={fuseMinSeconds} onChange={(event) => setFuseMinSeconds(event.target.value)} /></label>
-        <label>Fuse maximum seconds<input aria-label="Fuse maximum seconds" type="number" min="1" max="600" step="1" value={fuseMaxSeconds} onChange={(event) => setFuseMaxSeconds(event.target.value)} /></label>
+        <label className="switch-row" data-selected={timerDisplay === 'hidden'}><span><strong>Hidden</strong><small>Keep the explosion unpredictable</small></span><input aria-label="Hidden" type="radio" name="category-timer-display" checked={timerDisplay === 'hidden'} onChange={() => setTimerDisplay('hidden')} /></label>
+        <label className="switch-row" data-selected={timerDisplay === 'number'}><span><strong>Number</strong><small>Show whole seconds remaining</small></span><input aria-label="Number" type="radio" name="category-timer-display" checked={timerDisplay === 'number'} onChange={() => setTimerDisplay('number')} /></label>
+        <label className="switch-row" data-selected={timerDisplay === 'circle'}><span><strong>Circle</strong><small>Show a ring that depletes with the fuse</small></span><input aria-label="Circle" type="radio" name="category-timer-display" checked={timerDisplay === 'circle'} onChange={() => setTimerDisplay('circle')} /></label>
+        <label className="switch-row" data-selected={timerDisplay === 'both'}><span><strong>Number and circle</strong><small>Show both countdown styles</small></span><input aria-label="Number and circle" type="radio" name="category-timer-display" checked={timerDisplay === 'both'} onChange={() => setTimerDisplay('both')} /></label>
+        <label data-field="fuse">Fuse minimum seconds<input aria-label="Fuse minimum seconds" type="number" min="1" max="600" step="1" value={fuseMinSeconds} onChange={(event) => setFuseMinSeconds(event.target.value)} /></label>
+        <label data-field="fuse">Fuse maximum seconds<input aria-label="Fuse maximum seconds" type="number" min="1" max="600" step="1" value={fuseMaxSeconds} onChange={(event) => setFuseMaxSeconds(event.target.value)} /></label>
       </fieldset>
-      <fieldset className="rule-group"><legend>Pass timing</legend>
-        <label className="switch-row"><span><strong>Add random time on pass</strong><small>Off by default · 15 seconds maximum added per bomb</small></span><input type="checkbox" checked={passTimeBonusEnabled} onChange={(event) => setPassTimeBonusEnabled(event.target.checked)} /></label>
+      <fieldset className="rule-group" data-surface="rule-card"><legend>Pass timing</legend>
+        <label className="switch-row" data-state={passTimeBonusEnabled ? 'on' : 'off'}><span><strong>Add random time on pass</strong><small>Off by default · 15 seconds maximum added per bomb</small></span><input type="checkbox" checked={passTimeBonusEnabled} onChange={(event) => setPassTimeBonusEnabled(event.target.checked)} /></label>
         <label className={!passTimeBonusEnabled ? 'field--disabled' : undefined}>Minimum seconds<input aria-label="Minimum seconds" type="number" min="0" max="10" step="0.1" disabled={!passTimeBonusEnabled} value={passTimeBonusMinSeconds} onChange={(event) => setPassTimeBonusMinSeconds(event.target.value)} /></label>
         <label className={!passTimeBonusEnabled ? 'field--disabled' : undefined}>Maximum seconds<input aria-label="Maximum seconds" type="number" min="0" max="10" step="0.1" disabled={!passTimeBonusEnabled} value={passTimeBonusMaxSeconds} onChange={(event) => setPassTimeBonusMaxSeconds(event.target.value)} /></label>
       </fieldset>
-      <fieldset className="rule-group"><legend>Device</legend>
+      <fieldset className="rule-group" data-surface="rule-card"><legend>Device</legend>
         <label className="switch-row"><span><strong>Sound</strong><small>Generated in the browser</small></span><input type="checkbox" checked={soundEnabled} onChange={(event) => setSoundEnabled(event.target.checked)} /></label>
         <label className="switch-row"><span><strong>Haptics</strong><small>When supported</small></span><input type="checkbox" checked={hapticsEnabled} onChange={(event) => setHapticsEnabled(event.target.checked)} /></label>
       </fieldset>
     </section>
 
-    {errors.length > 0 && <div className="error-box" role="alert">{errors.map((error) => <p key={error}>{error}</p>)}</div>}
+    {errors.length > 0 && <div className="error-box" role="alert" data-tone="danger">{errors.map((error) => <p key={error}>{error}</p>)}</div>}
     <button className="button button--hero button--wide" type="button" onClick={start}>{displayMode === 'radial' ? 'Arrange players' : 'Start large-group game'}</button>
   </main>
 }

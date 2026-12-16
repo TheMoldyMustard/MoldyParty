@@ -580,7 +580,9 @@ export function createGameStore(
       const selected = Array.isArray(state.pendingVote) ? state.pendingVote : []
       const next = selected.includes(targetId)
         ? selected.filter((id) => id !== targetId)
-        : selected.length < state.game.impostorCount ? [...selected, targetId] : selected
+        : state.game.impostorCount === 1
+          ? [targetId]
+          : selected.length < state.game.impostorCount ? [...selected, targetId] : selected
       return { pendingVote: next }
     }),
 

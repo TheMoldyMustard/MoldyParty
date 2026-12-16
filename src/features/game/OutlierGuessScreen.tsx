@@ -40,27 +40,32 @@ export default function OutlierGuessScreen() {
   }
 
   return (
-    <main className="screen private-screen outlier-guess-screen">
+    <main className="screen private-screen outlier-guess-screen" data-surface="private-guess-board">
       <span className="eyebrow">Outlier’s private guess</span>
       <h1>Guess the secret word</h1>
       <p>Say your guess aloud, then enter the same word so the game can check it. Your answer stays hidden until every private action is complete.</p>
-      <label className="guess-card">
-        <span>Your word guess</span>
-        <input
-          autoComplete="off"
-          autoFocus
-          value={pendingGuess}
-          onChange={(event) => setGuess(event.target.value)}
-        />
-      </label>
-      <button
-        className="button button--hero"
-        type="button"
-        disabled={!pendingGuess.trim()}
-        onClick={confirmGuess}
+      <form
+        className="guess-card"
+        aria-label="Outlier secret-word guess"
+        data-surface="guess-card"
+        data-state={pendingGuess.trim() ? 'ready' : 'empty'}
+        onSubmit={(event) => {
+          event.preventDefault()
+          if (pendingGuess.trim()) confirmGuess()
+        }}
       >
-        Lock in guess
-      </button>
+        <label>
+          <span>Your word guess</span>
+          <input
+            autoComplete="off"
+            autoFocus
+            value={pendingGuess}
+            onChange={(event) => setGuess(event.target.value)}
+          />
+        </label>
+        <span className="guess-validation" role="status" aria-live="polite">{pendingGuess.trim() ? 'Guess ready' : 'Enter a guess to continue'}</span>
+        <button className="button button--hero" type="submit" disabled={!pendingGuess.trim()}>Lock in guess</button>
+      </form>
     </main>
   )
 }

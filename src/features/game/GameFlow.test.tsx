@@ -8,6 +8,7 @@ import type { GameSetupInput } from '../../domain/types'
 import { gameStore } from '../../store/gameStore'
 import { packRepository } from '../packs/packDb'
 import DiscussionScreen from './DiscussionScreen'
+import PassDeviceMask from './PassDeviceMask'
 
 async function openConfiguredLobby() {
   const user = userEvent.setup()
@@ -49,6 +50,26 @@ describe('Impostor game interface', () => {
       isOutlierGuessReady: false,
       lobbyIntent: 'default',
     })
+  })
+
+  it('keeps shared handoffs private while both voting paths stay reachable', () => {
+    render(
+      <PassDeviceMask
+        playerName="Alex"
+        eyebrow="Private vote"
+        actionLabel="Start private vote"
+        onReady={() => undefined}
+        secondaryActionLabel="Proceed to Group Vote"
+        onSecondaryAction={() => undefined}
+        round={2}
+      />,
+    )
+
+    const handoff = screen.getByRole('main')
+    expect(handoff).toHaveAttribute('data-surface', 'face-down-card')
+    expect(handoff).not.toHaveTextContent('Moon')
+    expect(screen.getByRole('button', { name: 'Start private vote' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Proceed to Group Vote' })).toBeVisible()
   })
 
   it('edits players and blocks invalid setup', async () => {
@@ -102,6 +123,40 @@ describe('Impostor game interface', () => {
     await user.click(screen.getByLabelText('Outlier'))
     expect(screen.getByLabelText('Give Outlier a hint')).not.toBeDisabled()
     expect(screen.getByLabelText('Give Outlier a hint')).not.toBeChecked()
+  })
+
+  it('uses tabletop setup surfaces for long packs, rule states, and errors', async () => {
+    const longPackName = 'A Very Long Family Category Name That Still Fits On Its Tile'
+    await packRepository.put({
+      id: 'long-tabletop-pack',
+      packName: longPackName,
+      category: 'Custom',
+      source: 'custom',
+      items: [{ word: 'Moon', hint: 'Orbit' }],
+    })
+    const user = await openConfiguredLobby()
+
+    expect(screen.getByRole('region', { name: 'Who’s playing?' })).toHaveAttribute('data-surface', 'setup-card')
+    expect(screen.getByRole('region', { name: 'Pick a category' })).toHaveAttribute('data-surface', 'setup-card')
+    expect(screen.getByRole('region', { name: 'Round rules' })).toHaveAttribute('data-surface', 'setup-card')
+    expect(screen.getByRole('group', { name: 'Roles' })).toHaveAttribute('data-surface', 'rule-card')
+    expect(screen.getByRole('group', { name: 'Hints' })).toHaveAttribute('data-surface', 'rule-card')
+    expect(screen.getByRole('group', { name: 'Discussion' })).toHaveAttribute('data-surface', 'rule-card')
+    expect(screen.getByRole('group', { name: 'Voting' })).toHaveAttribute('data-surface', 'rule-card')
+
+    const longPack = await screen.findByRole('radio', { name: new RegExp(longPackName) })
+    expect(longPack.closest('label')).toHaveAttribute('data-surface', 'category-tile')
+    await user.click(longPack)
+    expect(longPack.closest('label')).toHaveAttribute('data-selected', 'true')
+    expect(screen.getByLabelText('Give Outlier a hint').closest('label')).toHaveAttribute('data-state', 'disabled')
+
+    const inputs = screen.getAllByLabelText(/player \d+ name/i)
+    await user.clear(inputs[2])
+    await user.type(inputs[2], 'Alex')
+    await user.click(screen.getByRole('button', { name: 'Start secret round' }))
+    expect(screen.getByRole('alert')).toHaveAttribute('data-tone', 'danger')
+
+    await packRepository.delete('long-tabletop-pack')
   })
 
   it('blocks a setup that leaves no word-knowing Innocent', async () => {
@@ -163,11 +218,43 @@ describe('Impostor game interface', () => {
     const user = await openConfiguredLobby()
     await user.click(screen.getByRole('button', { name: 'Start secret round' }))
     const reveal = screen.getByRole('button', { name: /drag up to reveal/i })
+    const card = screen.getByTestId('reveal-card')
+
+    expect(card).toHaveAttribute('data-surface', 'physical-card')
+    expect(card).toHaveAttribute('data-state', 'face-down')
+    expect(screen.getByTestId('private-role')).toHaveAttribute('data-side', 'face')
+    expect(reveal).toHaveAttribute('data-side', 'cover')
 
     fireEvent.keyDown(reveal, { key: ' ' })
-    expect(screen.getByTestId('private-role')).toBeInTheDocument()
+    expect(card).toHaveAttribute('data-state', 'face-up')
     fireEvent.blur(reveal)
+    expect(card).toHaveAttribute('data-state', 'face-down')
     expect(screen.getByTestId('private-role')).toHaveAttribute('aria-hidden', 'true')
+  })
+
+  it('wraps an extra-long secret inside the face-up role card', () => {
+    const longSecret = 'IntergalacticMarshmallowCatapultChampionshipFinale'
+    const setup: GameSetupInput = {
+      playerNames: ['Alex', 'Blair', 'Casey'],
+      impostorCount: 1,
+      pack: { id: 'long-secret', packName: 'Long Secret', category: 'Test', source: 'builtIn', items: [{ word: longSecret, hint: 'A very long clue' }] },
+      hintsEnabled: false,
+      jesterEnabled: false,
+      outlierEnabled: false,
+      outlierHintsEnabled: false,
+      absoluteVotingEnabled: false,
+      discussionDurationSeconds: null,
+    }
+    const game = createRound(setup, () => 0)
+    game.currentRevealIndex = game.players.findIndex((player) => player.role === 'INNOCENT')
+    gameStore.setState({ game, setup })
+    render(<App />)
+
+    const reveal = screen.getByRole('button', { name: /drag up to reveal/i })
+    fireEvent.keyDown(reveal, { key: 'Enter' })
+    expect(screen.getByText(longSecret)).toHaveAttribute('data-wrap', 'anywhere')
+    fireEvent.keyUp(reveal, { key: 'Enter' })
+    expect(screen.getByTestId('reveal-card')).toHaveAttribute('data-state', 'face-down')
   })
 
   it('only reveals after an upward drag crosses the gesture threshold', async () => {
@@ -187,8 +274,9 @@ describe('Impostor game interface', () => {
 
     fireEvent.pointerDown(reveal, { pointerId: 3, clientY: 300, clientX: 100 })
     fireEvent.pointerMove(reveal, { pointerId: 3, clientY: 230, clientX: 100 })
-    expect(screen.getByTestId('private-role')).toBeInTheDocument()
-    fireEvent.pointerUp(reveal, { pointerId: 3, clientY: 230, clientX: 100 })
+    expect(screen.getByTestId('reveal-card')).toHaveAttribute('data-state', 'face-up')
+    fireEvent.pointerCancel(reveal, { pointerId: 3 })
+    expect(screen.getByTestId('reveal-card')).toHaveAttribute('data-state', 'face-down')
     expect(screen.getByTestId('private-role')).toHaveAttribute('aria-hidden', 'true')
   })
 
@@ -232,12 +320,16 @@ describe('Impostor game interface', () => {
     await user.click(screen.getByRole('button', { name: 'I’m Casey' }))
 
     const guessInput = screen.getByLabelText('Your word guess')
+    expect(screen.getByRole('form', { name: 'Outlier secret-word guess' })).toHaveAttribute('data-surface', 'guess-card')
+    expect(screen.getByRole('form', { name: 'Outlier secret-word guess' })).toHaveAttribute('data-state', 'empty')
     expect(screen.getByRole('button', { name: 'Lock in guess' })).toBeDisabled()
     expect(screen.queryByText('Moon')).not.toBeInTheDocument()
     await user.type(guessInput, 'Moon')
-    await user.click(screen.getByRole('button', { name: 'Lock in guess' }))
+    expect(screen.getByRole('form', { name: 'Outlier secret-word guess' })).toHaveAttribute('data-state', 'ready')
+    await user.keyboard('{Enter}')
 
     expect(screen.getByRole('heading', { name: 'Blair was voted out' })).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveAttribute('data-surface', 'verdict')
   })
 
   it('plays a full private round through voting and result reveal', async () => {
@@ -253,18 +345,32 @@ describe('Impostor game interface', () => {
     const starter = discussionGame.players.find((player) => player.id === discussionGame.discussionStarterPlayerId)!
     expect(screen.getByText(`${starter.name} starts the discussion`)).toBeInTheDocument()
     expect(screen.getByText('03:00')).toBeInTheDocument()
+    expect(screen.getByTestId('discussion-timer')).toHaveAttribute('data-surface', 'timer-tile')
+    expect(screen.getByTestId('discussion-timer')).toHaveAttribute('data-state', 'running')
+    expect(screen.getByRole('note', { name: 'Discussion prompts' })).toHaveAttribute('data-surface', 'hint-card')
+    expect(screen.getByRole('button', { name: 'Proceed to voting' })).toHaveAttribute('data-action', 'primary')
     await user.click(screen.getByRole('button', { name: 'Pause timer' }))
     expect(screen.getByRole('button', { name: 'Resume timer' })).toBeInTheDocument()
+    expect(screen.getByTestId('discussion-timer')).toHaveAttribute('data-state', 'paused')
+    gameStore.setState({ discussionRemainingSeconds: 0, isDiscussionTimerRunning: false })
+    await waitFor(() => expect(screen.getByTestId('discussion-timer')).toHaveAttribute('data-state', 'stopped'))
     await user.click(screen.getByRole('button', { name: 'Proceed to voting' }))
 
     for (const [voter, target] of [['Alex', 'Blair'], ['Blair', 'Alex'], ['Casey', 'Blair']] as const) {
       expect(screen.getByRole('heading', { name: `Pass to ${voter}` })).toBeInTheDocument()
       await user.click(screen.getByRole('button', { name: `I’m ${voter}` }))
       const ballot = screen.getByRole('group', { name: 'Vote for up to 1 player' })
+      expect(ballot).toHaveAttribute('data-surface', 'ballot-board')
       expect(within(ballot).queryByRole('button', { name: voter })).not.toBeInTheDocument()
+      const skipButton = within(ballot).getByRole('button', { name: 'Skip vote' })
+      expect(skipButton).toHaveAttribute('aria-pressed', 'false')
+      expect(skipButton).toHaveAttribute('data-kind', 'skip')
       const targetButton = within(ballot).getByRole('button', { name: target })
+      expect(targetButton).toHaveAttribute('aria-pressed', 'false')
+      expect(targetButton).toHaveAttribute('data-state', 'unselected')
       await user.click(targetButton)
       expect(targetButton).toHaveAttribute('aria-pressed', 'true')
+      expect(targetButton).toHaveAttribute('data-state', 'selected')
       await user.click(screen.getByRole('button', { name: 'Lock in vote' }))
     }
 
@@ -307,6 +413,8 @@ describe('Impostor game interface', () => {
 
     expect(screen.getByRole('heading', { name: 'Discussion time' })).toBeInTheDocument()
     expect(screen.queryByText(/starts the discussion/)).not.toBeInTheDocument()
+    expect(screen.getByTestId('discussion-timer')).toHaveAttribute('data-state', 'open')
+    expect(screen.getByRole('button', { name: 'Proceed to voting' })).toHaveAttribute('data-action', 'primary')
   })
 
   it('uses one collective Group Vote without passing the device', async () => {
@@ -322,10 +430,49 @@ describe('Impostor game interface', () => {
 
     expect(screen.queryByRole('heading', { name: 'Pass to Alex' })).not.toBeInTheDocument()
     expect(screen.getByText(/Everyone chooses together/)).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Blair' }))
+    const firstChoice = screen.getByRole('button', { name: 'Alex' })
+    const groupChoice = screen.getByRole('button', { name: 'Blair' })
+    await user.click(firstChoice)
+    expect(firstChoice).toHaveAttribute('aria-pressed', 'true')
+    await user.click(groupChoice)
+    expect(firstChoice).toHaveAttribute('aria-pressed', 'false')
+    expect(groupChoice).toHaveAttribute('aria-pressed', 'true')
+    expect(groupChoice).toHaveAttribute('data-state', 'selected')
     await user.click(screen.getByRole('button', { name: 'Decide the vote' }))
 
     expect(screen.getByRole('heading', { name: 'Blair was voted out' })).toBeInTheDocument()
+  })
+
+  it('keeps two selected ballot tiles visibly and semantically pressed', async () => {
+    const setup: GameSetupInput = {
+      playerNames: ['Alex', 'Blair', 'Casey', 'Devon', 'Emery'],
+      impostorCount: 2,
+      pack: { id: 'multi-vote', packName: 'Multi Vote', category: 'Test', source: 'builtIn', items: [{ word: 'Moon', hint: 'Orbit' }] },
+      hintsEnabled: true,
+      jesterEnabled: false,
+      outlierEnabled: false,
+      outlierHintsEnabled: false,
+      absoluteVotingEnabled: true,
+      discussionDurationSeconds: null,
+    }
+    gameStore.setState({
+      setup,
+      game: { ...createRound(setup, () => 0), phase: 'VOTING' },
+      pendingVote: [],
+      isVoteReady: true,
+    })
+    const user = userEvent.setup()
+    render(<App />)
+    const ballot = screen.getByRole('group', { name: 'Vote for up to 2 players' })
+    const alex = within(ballot).getByRole('button', { name: 'Alex' })
+    const blair = within(ballot).getByRole('button', { name: 'Blair' })
+
+    await user.click(alex)
+    await user.click(blair)
+    expect(alex).toHaveAttribute('aria-pressed', 'true')
+    expect(blair).toHaveAttribute('aria-pressed', 'true')
+    expect(alex).toHaveAttribute('data-state', 'selected')
+    expect(blair).toHaveAttribute('data-state', 'selected')
   })
 
   it('can switch to Group Vote from the private voting handoff', async () => {
@@ -379,16 +526,23 @@ describe('Impostor game interface', () => {
 
     render(<App />)
 
-    expect(screen.getByRole('heading', { name: 'Casey was voted out' })).toBeInTheDocument()
-    expect(screen.getByText('Casey won as Jester')).toBeInTheDocument()
-    expect(screen.getByText('Devon won as Outlier')).toBeInTheDocument()
+    expect(screen.getByRole('main')).toHaveAttribute('data-surface', 'result-board')
+    expect(screen.getByTestId('result-decoration')).toHaveAttribute('aria-hidden', 'true')
+    expect(screen.getByRole('heading', { name: 'Casey was voted out' })).toHaveAttribute('data-level', 'result-title')
+    expect(screen.getByText('Casey won as Jester').closest('article')).toHaveAttribute('data-state', 'win')
+    expect(screen.getByText('Devon won as Outlier').closest('article')).toHaveAttribute('data-state', 'win')
     expect(screen.getByText('Guess: Moon')).toBeInTheDocument()
     const roster = screen.getByRole('list', { name: 'Player roles' })
+    expect(roster).toHaveAttribute('data-surface', 'role-roster')
     expect(roster).toHaveTextContent('AlexInnocent')
     expect(roster).toHaveTextContent('BlairImpostor')
     expect(roster).toHaveTextContent('CaseyJesterVoted out')
     expect(roster).toHaveTextContent('DevonOutlier')
     expect(roster).toHaveTextContent('EmeryInnocent')
+    expect(screen.getByRole('button', { name: 'Play again' })).toHaveAttribute('data-rank', 'primary')
+    expect(screen.getByRole('button', { name: 'Group Vote' })).toHaveAttribute('data-rank', 'secondary')
+    expect(screen.getByRole('button', { name: 'Change category' })).toHaveAttribute('data-rank', 'secondary')
+    expect(screen.getByRole('button', { name: 'Return to sessions' })).toHaveAttribute('data-rank', 'tertiary')
   })
 
   it('replays with the same settings from the result screen', async () => {

@@ -6,7 +6,7 @@ interface PlayerEditorProps {
 
 export default function PlayerEditor({ names, onChange, locked = false }: PlayerEditorProps) {
   return (
-    <section className="setup-section" aria-labelledby="players-title">
+    <section className="setup-section" data-surface="setup-card" aria-labelledby="players-title">
       <div className="section-heading">
         <div><span className="step-number">01</span><h2 id="players-title">Who’s playing?</h2></div>
         <span className="muted">{locked ? 'Session roster' : '3 minimum'}</span>

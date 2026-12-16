@@ -182,19 +182,19 @@ export default function PackManager({
   }
 
   return (
-    <section className="panel pack-manager" aria-labelledby="pack-manager-title">
+    <section className="panel pack-manager" data-surface="library-board" aria-labelledby="pack-manager-title">
       <div className="section-heading">
         <div><span className="eyebrow">Your library</span><h2 id="pack-manager-title">Custom packs</h2></div>
       </div>
 
-      <div className="tabs" role="tablist" aria-label="Custom pack input method">
+      <div className="tabs" role="tablist" aria-label="Custom pack input method" data-surface="segmented-control">
         <button role="tab" aria-selected={mode === 'manual'} onClick={() => setMode('manual')}>Manual entry</button>
         <button role="tab" aria-selected={mode === 'bulk'} onClick={() => setMode('bulk')}>Charades bulk</button>
         <button role="tab" aria-selected={mode === 'import'} onClick={() => setMode('import')}>Import JSON</button>
       </div>
 
       {mode === 'manual' ? (
-        <div className="stack">
+        <div className="stack" role="region" aria-label="Manual pack editor" data-surface="editor-card">
           <label>Pack name<input value={packName} onChange={(event) => setPackName(event.target.value)} /></label>
           <aside className="hint-format-guide" role="note">
             <strong>Hint input guide</strong>
@@ -217,7 +217,7 @@ export default function PackManager({
           </div>
         </div>
       ) : mode === 'bulk' ? (
-        <div className="stack">
+        <div className="stack" role="region" aria-label="Charades bulk editor" data-surface="editor-card">
           <label>Charades pack name<input value={packName} onChange={(event) => setPackName(event.target.value)} /></label>
           <label>Words (one per line)<textarea rows={10} value={bulkWords} onChange={(event) => setBulkWords(event.target.value)} /></label>
           <span className="muted">{bulkWords.split(/\r?\n/).filter((word) => word.trim()).length} words</span>
@@ -238,22 +238,22 @@ export default function PackManager({
           <button className="button" type="button" onClick={() => void saveBulkPack()}>Save Charades pack</button>
         </div>
       ) : (
-        <div className="stack">
+        <div className="stack" role="region" aria-label="Import pack" data-surface="editor-card">
           <label>Paste pack JSON<textarea rows={9} value={jsonText} onChange={(event) => setJsonText(event.target.value)} /></label>
           <label className="file-input">Or choose a JSON file<input type="file" accept="application/json,.json" onChange={(event) => void uploadFile(event)} /></label>
-          {jsonText && !parsedImport.ok && <p className="form-error" role="alert">{parsedImport.error}</p>}
-          {parsedImport.ok && <div className="import-preview"><strong>{parsedImport.pack.packName}</strong><span>{parsedImport.pack.items.length} words ready</span></div>}
+          {jsonText && !parsedImport.ok && <p className="form-error" role="alert" data-tone="danger">{parsedImport.error}</p>}
+          {parsedImport.ok && <div className="import-preview" data-tone="success"><strong>{parsedImport.pack.packName}</strong><span>{parsedImport.pack.items.length} words ready</span></div>}
           <button className="button" disabled={!parsedImport.ok} onClick={() => void importPack()}>Import pack</button>
         </div>
       )}
 
-      {message && <p className={messageKind === 'alert' ? 'status-message status-message--error' : 'status-message'} role={messageKind}>{message}</p>}
+      {message && <p className={messageKind === 'alert' ? 'status-message status-message--error' : 'status-message'} role={messageKind} data-tone={messageKind === 'alert' ? 'danger' : 'success'}>{message}</p>}
 
       <div className="saved-packs">
         <h3>Saved on this device</h3>
         {savedPacks.length === 0 ? <p className="muted">No custom packs yet.</p> : savedPacks.map((pack) => (
-          <article className="saved-pack" key={pack.id}>
-            <div><strong>{pack.packName}</strong><span>Impostor {eligibleItems(pack, 'impostor').length} · Charades {eligibleItems(pack, 'charades').length}</span></div>
+          <article className="saved-pack" data-surface="pack-card" aria-labelledby={`saved-pack-${pack.id}`} key={pack.id}>
+            <div><strong id={`saved-pack-${pack.id}`}>{pack.packName}</strong><span>Impostor {eligibleItems(pack, 'impostor').length} · Charades {eligibleItems(pack, 'charades').length}</span></div>
             <details><summary>Preview</summary><p>{pack.items.map((item) => item.word).join(' · ')}</p></details>
             <div className="button-row button-row--compact">
               <button aria-label={`Edit ${pack.packName}`} onClick={() => editPack(pack)}>Edit</button>

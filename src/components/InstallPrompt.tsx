@@ -30,7 +30,8 @@ export default function InstallPrompt() {
   }
 
   return (
-    <aside className="pwa-toast" aria-label="Install MoldyParty">
+    <aside className="pwa-toast" data-surface="pwa-notice" data-kind="install" aria-label="Install MoldyParty">
+      <span className="moldy-mascot pwa-toast__mascot" aria-hidden="true"><i /><i /><b /></span>
       <div><strong>Keep the party ready</strong><span>Install MoldyParty for instant offline play.</span></div>
       <button className="button" type="button" onClick={() => void install()}>Install</button>
       <button className="icon-button" type="button" aria-label="Dismiss install prompt" onClick={dismiss}>×</button>

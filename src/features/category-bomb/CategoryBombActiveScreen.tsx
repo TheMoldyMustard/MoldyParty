@@ -85,27 +85,28 @@ export default function CategoryBombActiveScreen({ round, devices, onExit }: Cat
 
   if (!currentPlayer) return null
   const arrowAngle = getCategoryBombArrowAngle(round)
-  return <main className={`category-bomb-active category-bomb-active--${round.displayMode}`}>
+  return <main className={`category-bomb-active category-bomb-active--${round.displayMode}`} data-surface="active-table" data-mode={round.displayMode}>
     <AbortGameDialog onConfirm={onExit} triggerClassName="text-button category-bomb-active__exit" />
-    <div className="category-bomb-active__category"><span>Category</span><strong>{round.categoryLabel}</strong></div>
+    <div className="category-bomb-active__category" data-surface="category-token"><span>Category</span><strong>{round.categoryLabel}</strong></div>
     <CategoryBombTimer display={round.settings.timerDisplay} deadlineMs={round.deadlineMs} startedAtMs={round.startedAtMs} now={now} />
 
-    {round.displayMode === 'radial' ? <div className="category-bomb-board category-bomb-board--active">
-      {round.settings.players.map((player) => <div data-testid="category-bomb-active-seat" className={`category-bomb-seat category-bomb-seat--${player.seat}${player.id === round.currentPlayerId ? ' category-bomb-seat--active' : ''}`} key={player.id} aria-label={player.name}>{player.name}</div>)}
+    {round.displayMode === 'radial' ? <div className="category-bomb-board category-bomb-board--active" data-surface="tabletop-board">
+      {round.settings.players.map((player) => <div data-testid="category-bomb-active-seat" data-state={player.id === round.currentPlayerId ? 'active' : 'waiting'} className={`category-bomb-seat category-bomb-seat--${player.seat}${player.id === round.currentPlayerId ? ' category-bomb-seat--active' : ''}`} key={player.id} aria-label={player.name}><span>{player.name}</span></div>)}
       <div data-testid="category-bomb-arrow" className="category-bomb-arrow" style={{ rotate: `${arrowAngle ?? 0}deg` }} aria-hidden="true" />
-      <button className="category-bomb-button" type="button" aria-label={`Accept ${currentPlayer.name}'s answer and pass`} onClick={accept}>
-        <span className="category-bomb-button__icon" aria-hidden="true">💣</span>
+      <button className="category-bomb-button" data-surface="bomb-token" type="button" aria-label={`Accept ${currentPlayer.name}'s answer and pass`} onClick={accept}>
+        <span className="category-bomb-button__icon" aria-hidden="true" />
         <strong className="category-bomb-current-status" role="status">{currentPlayer.name}'s turn</strong>
         <span className="category-bomb-button__prompt">Tap after a valid answer</span>
       </button>
     </div> : <div className="category-bomb-name-only">
       <span>Pass to</span>
       <h1 aria-live="polite">{currentPlayer.name}</h1>
-      <button className="category-bomb-button" type="button" aria-label={`Accept ${currentPlayer.name}'s answer and pass`} onClick={accept}><span className="category-bomb-button__icon" aria-hidden="true">💣</span><span className="category-bomb-button__prompt">Tap after a valid answer</span></button>
+      <button className="category-bomb-button" data-surface="bomb-token" type="button" aria-label={`Accept ${currentPlayer.name}'s answer and pass`} onClick={accept}><span className="category-bomb-button__icon" aria-hidden="true" /><span className="category-bomb-button__prompt">Tap after a valid answer</span></button>
     </div>}
 
     <button
       className={`category-bomb-foul${holdingFoul ? ' category-bomb-foul--holding' : ''}`}
+      data-state={holdingFoul ? 'holding' : 'idle'}
       type="button"
       aria-label={`Hold to explode ${currentPlayer.name} for an invalid or repeated answer`}
       onPointerDown={beginFoul}
@@ -123,6 +124,6 @@ export default function CategoryBombActiveScreen({ round, devices, onExit }: Cat
       onKeyUp={(event) => { if (event.key === ' ' || event.key === 'Enter') cancelFoul() }}
       onBlur={cancelFoul}
     >{holdingFoul ? 'Keep holding…' : 'Hold: invalid or repeated'}</button>
-    {awardMs > 0 && <div className="category-bomb-award" role="status">+{awardMs / 1_000}s</div>}
+    {awardMs > 0 && <div className="category-bomb-award" role="status" data-surface="award-token">+{awardMs / 1_000}s</div>}
   </main>
 }

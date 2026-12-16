@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
-import { render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 import { gameStore } from './store/gameStore'
 import { categoryBombStore } from './store/categoryBombStore'
@@ -49,6 +49,16 @@ describe('MoldyParty app shell', () => {
     })
   })
 
+  it('uses the light theme contract', () => {
+    render(<App />)
+
+    expect(screen.getByTestId('theme-root')).toHaveAttribute('data-theme', 'light')
+    expect(screen.getByRole('button', { name: 'Open Impostor' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Open Forehead Charades' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Open Category Bomb' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Open Name Roulette' })).toBeInTheDocument()
+  })
+
   it('introduces MoldyParty as a home for offline party games', () => {
     render(<App />)
 
@@ -59,6 +69,54 @@ describe('MoldyParty app shell', () => {
     expect(screen.getByText(/find the impostors before they blend in/i)).toBeInTheDocument()
     expect(screen.getByText(/offline party games/i)).toBeInTheDocument()
     expect(screen.queryByText('Pass it. Bluff it. Find them.')).not.toBeInTheDocument()
+  })
+
+  it('offers every game in a manual Featured Deck carousel', () => {
+    vi.useFakeTimers()
+    try {
+      render(<App />)
+
+      const carousel = screen.getByRole('region', { name: 'Party games' })
+      expect(within(carousel).getAllByRole('article')).toHaveLength(4)
+      expect(screen.getByRole('button', { name: 'Previous game' })).toBeDisabled()
+      expect(screen.getByRole('button', { name: 'Next game' })).toBeEnabled()
+      expect(screen.getByRole('status')).toHaveTextContent('Game 1 of 4: Impostor')
+
+      fireEvent.keyDown(carousel, { key: 'ArrowRight' })
+      expect(screen.getByRole('status')).toHaveTextContent('Game 2 of 4: Forehead Charades')
+
+      act(() => vi.advanceTimersByTime(30_000))
+      expect(screen.getByRole('status')).toHaveTextContent('Game 2 of 4: Forehead Charades')
+
+      for (const label of ['Open Impostor', 'Open Forehead Charades', 'Open Category Bomb', 'Open Name Roulette']) {
+        expect(screen.getByRole('button', { name: label })).not.toHaveAttribute('tabindex', '-1')
+      }
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('keeps a consecutive carousel command selected through intermediate smooth-scroll positions', () => {
+    render(<App />)
+    const carousel = screen.getByRole('region', { name: 'Party games' })
+    const rail = carousel.querySelector<HTMLElement>('.game-carousel__rail')!
+    const cards = within(carousel).getAllByRole('article')
+    cards.forEach((card, index) => Object.defineProperty(card, 'offsetLeft', { configurable: true, value: index * 320 }))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next game' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Next game' }))
+    expect(screen.getByRole('status')).toHaveTextContent('Game 3 of 4: Category Bomb')
+
+    rail.scrollLeft = 320
+    fireEvent.scroll(rail)
+    expect(screen.getByRole('status')).toHaveTextContent('Game 3 of 4: Category Bomb')
+
+    rail.scrollLeft = 640
+    fireEvent.scroll(rail)
+    fireEvent.pointerDown(rail)
+    rail.scrollLeft = 0
+    fireEvent.scroll(rail)
+    expect(screen.getByRole('status')).toHaveTextContent('Game 1 of 4: Impostor')
   })
 
   it('opens Name Roulette and returns to the MoldyParty home screen', async () => {
@@ -174,7 +232,10 @@ describe('MoldyParty app shell', () => {
 
     await user.click(screen.getByRole('button', { name: 'Open Forehead Charades' }))
     await user.click(screen.getByRole('button', { name: 'View stats for Guess Crew' }))
-    expect(screen.getByRole('table', { name: 'Guess Crew Forehead Charades session stats' })).toHaveTextContent('Alex')
+    const charadesStats = screen.getByRole('table', { name: 'Guess Crew Forehead Charades session stats' })
+    expect(charadesStats).toHaveTextContent('Alex')
+    expect(charadesStats.parentElement).toHaveAttribute('data-surface', 'score-table')
+    expect(screen.getByLabelText('Forehead Charades session totals')).toHaveAttribute('data-surface', 'score-summary')
     await user.click(screen.getByRole('button', { name: '← Sessions' }))
     await user.click(screen.getByRole('button', { name: 'Continue Guess Crew' }))
 
@@ -226,7 +287,9 @@ describe('MoldyParty app shell', () => {
     await user.click(screen.getByRole('button', { name: 'View stats for Friday Crew' }))
 
     expect(screen.getByRole('heading', { name: 'Friday Crew stats' })).toBeInTheDocument()
-    expect(screen.getByRole('table', { name: 'Friday Crew session stats' })).toHaveTextContent('Alex')
+    const impostorStats = screen.getByRole('table', { name: 'Friday Crew session stats' })
+    expect(impostorStats).toHaveTextContent('Alex')
+    expect(impostorStats.parentElement).toHaveAttribute('data-surface', 'score-table')
     expect(gameStore.getState().game).toBeNull()
   })
 

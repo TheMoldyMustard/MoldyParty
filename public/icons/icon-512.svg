@@ -1,6 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="120" fill="#24112f"/>
-  <circle cx="90" cy="96" r="48" fill="#5b2a6e"/><circle cx="440" cy="395" r="67" fill="#5b2a6e"/>
-  <path d="M115 360V184c0-48 37-85 85-85 32 0 59 16 75 43 19-27 45-43 77-43 48 0 85 37 85 85v176h-83V216c0-19-11-32-27-32-19 0-29 13-29 32v144h-77V216c0-19-11-32-27-32s-27 13-27 32v144z" fill="#c7f36b"/>
-  <circle cx="387" cy="387" r="43" fill="#ff6f61"/>
+  <rect width="512" height="512" rx="120" fill="#fff6d8"/>
+  <path d="M111 267c-25-59 10-125 72-133 33-51 112-54 147-6 64-8 112 48 93 106 38 48 11 122-48 138-27 54-101 67-147 27-59 21-120-22-117-83-29-11-43-32-43-59 0-24 16-43 43-51z" fill="#efbd18" stroke="#2b271d" stroke-width="19" stroke-linejoin="round"/>
+  <circle cx="203" cy="243" r="18" fill="#2b271d"/><circle cx="317" cy="243" r="18" fill="#2b271d"/>
+  <path d="M208 301c27 29 75 29 102 0" fill="none" stroke="#2b271d" stroke-width="19" stroke-linecap="round"/>
+  <circle cx="152" cy="201" r="22" fill="#a8cf61"/><circle cx="365" cy="317" r="27" fill="#a8cf61"/>
 </svg>

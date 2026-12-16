@@ -186,7 +186,10 @@ test('completed bomb stats survive return and continuation', async ({ page }) =>
   await page.getByRole('button', { name: 'Return to sessions' }).click()
   await expect(page.getByRole('heading', { name: 'Category Bomb sessions' })).toBeVisible()
   await page.getByRole('button', { name: 'View stats for Bomb Crew' }).click()
-  await expect(page.getByRole('table', { name: 'Bomb Crew Category Bomb session stats' })).toContainText('Alex')
+  const bombStats = page.getByRole('table', { name: 'Bomb Crew Category Bomb session stats' })
+  await expect(bombStats).toContainText('Alex')
+  await expect(bombStats.locator('..')).toHaveAttribute('data-surface', 'score-table')
+  await expect(page.getByLabel('Category Bomb session totals')).toHaveAttribute('data-surface', 'score-summary')
   await expect(page.getByLabel('Category Bomb session totals')).toContainText('1 bombs')
 
   await page.getByRole('button', { name: '← Sessions' }).click()

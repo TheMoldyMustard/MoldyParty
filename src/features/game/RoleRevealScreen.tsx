@@ -23,7 +23,7 @@ export default function RoleRevealScreen() {
       case 'OUTLIER':
         return <><small>You are the</small><strong>Outlier</strong><em>Guess the secret word after voting</em><em>{game.outlierHintsEnabled ? `Hint: ${game.currentHint}` : 'No hint'}</em></>
       case 'INNOCENT':
-        return <><small>Your word is</small><strong>{game.currentWord}</strong><em>Blend in. Find the impostor.</em></>
+        return <><small>Your word is</small><strong data-wrap="anywhere">{game.currentWord}</strong><em>Blend in. Find the impostor.</em></>
     }
   })()
 
@@ -53,22 +53,24 @@ export default function RoleRevealScreen() {
   }
 
   return (
-    <main className="screen private-screen">
+    <main className="screen private-screen private-screen--reveal" data-surface="private-table">
       <span className="round-badge">Round {game.round}</span>
       <span className="eyebrow">Secret role · {game.currentRevealIndex + 1} of {game.players.length}</span>
       <h1>Pass to {player.name}</h1>
       <p>Shield the screen. Only {player.name} should look.</p>
 
-      <div className="reveal-stage">
+      <div className="reveal-stage" data-testid="reveal-card" data-surface="physical-card" data-state={game.isRoleVisible ? 'face-up' : 'face-down'}>
         <span
           className={`role-card role-card--${player.role.toLowerCase()}`}
           data-testid="private-role"
+          data-side="face"
           aria-hidden={!game.isRoleVisible}
         >
           {roleContent}
         </span>
         <button
           className="reveal-curtain"
+          data-side="cover"
           type="button"
           aria-label="Drag up to reveal your role"
           style={{ transform: `translateY(-${coverOffset}px)` }}

@@ -28,7 +28,7 @@ describe('PackManager', () => {
       packName: 'Friends',
       items: [{ word: 'Taylor', hint: 'Singer' }],
     }))
-    expect(await screen.findByText('Pack saved on this device.')).toBeInTheDocument()
+    expect(await screen.findByText('Pack saved on this device.')).toHaveAttribute('data-tone', 'success')
   })
 
   it('saves comma-separated manual hints as a randomized hint pool', async () => {
@@ -82,6 +82,7 @@ describe('PackManager', () => {
     await user.paste('{oops')
 
     expect(screen.getByRole('alert')).toHaveTextContent('That is not valid JSON.')
+    expect(screen.getByRole('alert')).toHaveAttribute('data-tone', 'danger')
   })
 
   it('reports the imported pack id after a valid import', async () => {
@@ -185,6 +186,10 @@ describe('PackManager', () => {
       ],
     }])} />)
 
+    expect(screen.getByRole('region', { name: 'Custom packs' })).toHaveAttribute('data-surface', 'library-board')
+    expect(screen.getByRole('tablist', { name: 'Custom pack input method' })).toHaveAttribute('data-surface', 'segmented-control')
+    expect(screen.getByRole('region', { name: 'Manual pack editor' })).toHaveAttribute('data-surface', 'editor-card')
     expect(await screen.findByText('Impostor 1 · Charades 2')).toBeInTheDocument()
+    expect(screen.getByRole('article', { name: 'Mixed Pack' })).toHaveAttribute('data-surface', 'pack-card')
   })
 })

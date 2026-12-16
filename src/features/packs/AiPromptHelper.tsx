@@ -48,7 +48,7 @@ export default function AiPromptHelper() {
   }
 
   return (
-    <aside className="ai-helper" aria-labelledby="ai-helper-title">
+    <aside className="ai-helper" data-surface="prompt-card" aria-labelledby="ai-helper-title">
       <div>
         <span className="eyebrow">Bring your own AI</span>
         <h3 id="ai-helper-title">Generate a ready-to-import pack</h3>
@@ -88,7 +88,7 @@ export default function AiPromptHelper() {
       </fieldset>}
       <label>Pack topic<input aria-label="Pack topic" value={topic} placeholder="e.g. Valorant Agents" onChange={(event) => { setTopic(event.target.value); setCopied(false) }} /></label>
       <button className="button" type="button" onClick={() => void copyPrompt()}>Copy AI prompt</button>
-      {copied && <span className="copy-status" role="status">Prompt copied</span>}
+      {copied && <span className="copy-status" role="status" data-tone="success">Prompt copied</span>}
     </aside>
   )
 }

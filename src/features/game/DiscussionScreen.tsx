@@ -24,19 +24,19 @@ export default function DiscussionScreen() {
   }, [running, syncTimer])
 
   return (
-    <main className="screen discussion-screen">
+    <main className="screen discussion-screen" data-surface="discussion-board">
       <span className="eyebrow">Everyone can look</span>
       <h1>Discussion time</h1>
       {starter ? <h2 className="discussion-starter">{starter.name} starts the discussion</h2> : null}
       <p>Describe the secret word without making it too obvious.</p>
       {initialSeconds !== null ? (
-        <div className="timer-card">
+        <div className="timer-card" data-testid="discussion-timer" data-surface="timer-tile" data-state={running ? 'running' : remaining <= 0 ? 'stopped' : 'paused'}>
           <strong aria-live="polite">{formatTime(remaining)}</strong>
           <button className="button button--secondary" type="button" onClick={running ? pauseTimer : resumeTimer}>{running ? 'Pause timer' : 'Resume timer'}</button>
         </div>
-      ) : <div className="timer-card timer-card--open"><strong>Open discussion</strong><span>No timer this round</span></div>}
-      <div className="discussion-tips"><span>Ask specifics</span><span>Watch reactions</span><span>Defend your clues</span></div>
-      <button className="button button--hero" type="button" onClick={beginVoting}>Proceed to voting</button>
+      ) : <div className="timer-card timer-card--open" data-testid="discussion-timer" data-surface="timer-tile" data-state="open"><strong>Open discussion</strong><span>No timer this round</span></div>}
+      <div className="discussion-tips" role="note" aria-label="Discussion prompts" data-surface="hint-card"><span>Ask specifics</span><span>Watch reactions</span><span>Defend your clues</span></div>
+      <button className="button button--hero" data-action="primary" type="button" onClick={beginVoting}>Proceed to voting</button>
     </main>
   )
 }

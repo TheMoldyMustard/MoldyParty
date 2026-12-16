@@ -123,13 +123,13 @@ export default function CharadesSetupScreen({ onBack, onManagePacks, preferredPa
     appStore.getState().setActiveGame('charades')
   }
 
-  return <main className="screen screen--charades-setup">
+  return <main className="screen screen--charades-setup" data-surface="setup-board">
     <nav className="topbar"><button className="text-button" type="button" onClick={onBack}>← MoldyParty</button><span>New game</span></nav>
     <header className="screen-heading"><span className="eyebrow">Hold it high. Guess it fast.</span><h1>Forehead Charades</h1><p>Choose a rule set, a shared pack, and how the phone should respond.</p></header>
-    {legacyTrackingNotice && <p className="error-box" role="status">This recovered game did not contain player identities. Review and name the roster now; statistics begin with the next completed turn.</p>}
-    {packNotice && <p className="error-box" role="status">{packNotice}</p>}
+    {legacyTrackingNotice && <p className="error-box" role="status" data-tone="notice">This recovered game did not contain player identities. Review and name the roster now; statistics begin with the next completed turn.</p>}
+    {packNotice && <p className="error-box" role="status" data-tone="notice">{packNotice}</p>}
 
-    <section className="setup-section" aria-labelledby="charades-players"><div className="section-heading"><div><span className="step-number">01</span><h2 id="charades-players">Who’s playing?</h2></div></div>
+    <section className="setup-section" data-surface="setup-card" data-state={rosterLocked ? 'locked' : 'editable'} aria-labelledby="charades-players"><div className="section-heading"><div><span className="step-number">01</span><h2 id="charades-players">Who’s playing?</h2></div></div>
       {rosterLocked && <p className="muted">The roster is locked for this saved session. Modes, teams, packs, and rules can still change.</p>}
       <div className="player-list">{players.map((player, index) => <div className="player-input" key={player.id}>
         <span className="player-number" aria-hidden="true">{index + 1}</span>
@@ -149,9 +149,9 @@ export default function CharadesSetupScreen({ onBack, onManagePacks, preferredPa
       }}>＋ Add player</button>}
     </section>
 
-    <section className="setup-section"><div className="section-heading"><div><span className="step-number">02</span><h2>Choose a mode</h2></div></div>
+    <section className="setup-section" data-surface="setup-card" aria-labelledby="charades-mode-title"><div className="section-heading"><div><span className="step-number">02</span><h2 id="charades-mode-title">Choose a mode</h2></div></div>
       <div className="charades-mode-grid">
-        {(['classic', 'henyo', 'one-word', 'team-relay'] as CharadesMode[]).map((value) => <label className={mode === value ? 'charades-mode charades-mode--selected' : 'charades-mode'} key={value}>
+        {(['classic', 'henyo', 'one-word', 'team-relay'] as CharadesMode[]).map((value) => <label className={mode === value ? 'charades-mode charades-mode--selected' : 'charades-mode'} data-surface="mode-tile" data-selected={mode === value} key={value}>
           <input type="radio" name="charades-mode" checked={mode === value} onChange={() => chooseMode(value)} />
           <strong>{MODE_POLICIES[value].label}</strong>
           <small>{value === 'classic' ? 'Freeform clues and acting' : value === 'henyo' ? 'Oo, Hindi, or Pwede only' : value === 'one-word' ? 'One word from each clue-giver' : 'Two teams, rotating holders'}</small>
@@ -159,8 +159,8 @@ export default function CharadesSetupScreen({ onBack, onManagePacks, preferredPa
       </div>
     </section>
 
-    <section className="setup-section"><div className="section-heading"><div><span className="step-number">02</span><h2>Pick words</h2></div><button className="text-button" type="button" onClick={onManagePacks}>Manage packs</button></div>
-      <div className="charades-pack-grid">{packs.map((pack) => <label className={selectedPack?.id === pack.id ? 'category-option category-option--selected' : 'category-option'} key={pack.id}>
+    <section className="setup-section" data-surface="setup-card" aria-labelledby="charades-pack-title"><div className="section-heading"><div><span className="step-number">03</span><h2 id="charades-pack-title">Pick words</h2></div><button className="text-button" type="button" onClick={onManagePacks}>Manage packs</button></div>
+      <div className="charades-pack-grid">{packs.map((pack) => <label className={selectedPack?.id === pack.id ? 'category-option category-option--selected' : 'category-option'} data-surface="pack-tile" data-selected={selectedPack?.id === pack.id} key={pack.id}>
         <input type="radio" name="charades-pack" checked={selectedPack?.id === pack.id} onChange={() => setSelectedPackId(pack.id)} />
         <strong>{pack.packName}</strong><small>{eligibleItems(pack, 'charades').length} cards</small>
       </label>)}</div>
@@ -169,14 +169,14 @@ export default function CharadesSetupScreen({ onBack, onManagePacks, preferredPa
       <p className="muted">{filteredItems.length} eligible cards</p>
     </section>
 
-    <section className="setup-section"><div className="section-heading"><div><span className="step-number">03</span><h2>Round controls</h2></div></div>
-      {mode === 'henyo' ? <p className="fixed-duration">2:00 fixed</p> : <label>Turn duration<select aria-label="Turn duration" value={duration} onChange={(event) => setDuration(Number(event.target.value) as 60 | 75 | 90)}><option value="60">60 seconds</option><option value="75">75 seconds</option><option value="90">90 seconds</option></select></label>}
+    <section className="setup-section" data-surface="setup-card" aria-labelledby="charades-controls-title"><div className="section-heading"><div><span className="step-number">04</span><h2 id="charades-controls-title">Round controls</h2></div></div>
+      {mode === 'henyo' ? <p className="fixed-duration" data-surface="timer-control">2:00 fixed</p> : <label data-surface="timer-control">Turn duration<select aria-label="Turn duration" value={duration} onChange={(event) => setDuration(Number(event.target.value) as 60 | 75 | 90)}><option value="60">60 seconds</option><option value="75">75 seconds</option><option value="90">90 seconds</option></select></label>}
       <div className="rule-groups">
         <fieldset className="rule-group"><legend>Device</legend>
-          <label className="switch-row"><span><strong>Tilt controls</strong><small>Tap controls always remain available</small></span><input aria-label="Tilt controls" type="checkbox" checked={motionEnabled} onChange={(event) => setMotionEnabled(event.target.checked)} /></label>
-          <label className="switch-row"><span><strong>Sound</strong><small>Generated in the browser</small></span><input type="checkbox" checked={soundEnabled} onChange={(event) => setSoundEnabled(event.target.checked)} /></label>
-          <label className="switch-row"><span><strong>Haptics</strong><small>When supported</small></span><input type="checkbox" checked={hapticsEnabled} onChange={(event) => setHapticsEnabled(event.target.checked)} /></label>
-          <label className="switch-row"><span><strong>No repeat words</strong><small>Remember used cards on this device</small></span><input type="checkbox" checked={noRepeatEnabled} onChange={(event) => setNoRepeatEnabled(event.target.checked)} /></label>
+          <label className="switch-row" data-surface="device-option"><span><strong>Tilt controls</strong><small>Tap controls always remain available</small></span><input aria-label="Tilt controls" type="checkbox" checked={motionEnabled} onChange={(event) => setMotionEnabled(event.target.checked)} /></label>
+          <label className="switch-row" data-surface="device-option"><span><strong>Sound</strong><small>Generated in the browser</small></span><input type="checkbox" checked={soundEnabled} onChange={(event) => setSoundEnabled(event.target.checked)} /></label>
+          <label className="switch-row" data-surface="device-option"><span><strong>Haptics</strong><small>When supported</small></span><input type="checkbox" checked={hapticsEnabled} onChange={(event) => setHapticsEnabled(event.target.checked)} /></label>
+          <label className="switch-row" data-surface="device-option"><span><strong>No repeat words</strong><small>Remember used cards on this device</small></span><input type="checkbox" checked={noRepeatEnabled} onChange={(event) => setNoRepeatEnabled(event.target.checked)} /></label>
           {selectedPack && <button className="text-button" type="button" onClick={() => noRepeatHistory.clear(selectedPack.id)}>Reset used words</button>}
         </fieldset>
         {mode === 'henyo' && <fieldset className="rule-group"><legend>Henyo helpers</legend><label className="switch-row"><span><strong>Tap-to-answer buttons</strong><small>Oo, Hindi, and Pwede chimes</small></span><input type="checkbox" checked={henyoTapAnswersEnabled} onChange={(event) => setHenyoTapAnswersEnabled(event.target.checked)} /></label></fieldset>}
@@ -189,7 +189,7 @@ export default function CharadesSetupScreen({ onBack, onManagePacks, preferredPa
         <label>Relay rounds<select aria-label="Relay rounds" value={relayRounds} onChange={(event) => setRelayRounds(Number(event.target.value) as 3 | 4 | 5)}><option value="3">3 rounds</option><option value="4">4 rounds</option><option value="5">5 rounds</option></select></label>
       </div>}
     </section>
-    {errors.length > 0 && <div className="error-box" role="alert">{errors.map((error) => <p key={error}>{error}</p>)}</div>}
+    {errors.length > 0 && <div className="error-box" role="alert" data-tone="danger">{errors.map((error) => <p key={error}>{error}</p>)}</div>}
     <button className="button button--hero button--wide" type="button" onClick={start}>Start game</button>
   </main>
 }
