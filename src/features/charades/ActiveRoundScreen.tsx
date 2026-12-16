@@ -18,10 +18,16 @@ interface ActiveRoundScreenProps {
 
 export default function ActiveRoundScreen({ session, devices, deviceStatus, onExit }: ActiveRoundScreenProps) {
   const [now, setNow] = useState(() => Date.now())
-  const [flash, setFlash] = useState<CharadesOutcome | null>(null)
+  const [flash, setFlash] = useState<CharadesOutcome | 'foul' | null>(null)
   const flashTimer = useRef<number | null>(null)
   const lastTick = useRef<number | null>(null)
   const remaining = Math.max(0, Math.ceil(((session.deadlineMs ?? now) - now) / 1_000))
+
+  const showFeedback = useCallback((outcome: CharadesOutcome | 'foul') => {
+    setFlash(outcome)
+    if (flashTimer.current !== null) window.clearTimeout(flashTimer.current)
+    flashTimer.current = window.setTimeout(() => setFlash(null), 160)
+  }, [])
 
   const record = useCallback((outcome: CharadesOutcome) => {
     const before = charadesStore.getState().session
@@ -31,10 +37,8 @@ export default function ActiveRoundScreen({ session, devices, deviceStatus, onEx
     const after = charadesStore.getState().session
     if (!after || after.currentEvents.length !== count + 1) return
     devices.playOutcome(outcome)
-    setFlash(outcome)
-    if (flashTimer.current !== null) window.clearTimeout(flashTimer.current)
-    flashTimer.current = window.setTimeout(() => setFlash(null), 160)
-  }, [devices])
+    showFeedback(outcome)
+  }, [devices, showFeedback])
 
   useEffect(() => {
     const interval = window.setInterval(() => {
@@ -71,15 +75,15 @@ export default function ActiveRoundScreen({ session, devices, deviceStatus, onEx
     }
   }, [devices, remaining])
 
-  return <main className="charades-active-screen">
-    <button className="tap-zone tap-zone--pass" type="button" aria-label="Pass" onClick={() => record('pass')}><span>Pass</span></button>
-    <button className="tap-zone tap-zone--correct" type="button" aria-label="Correct" onClick={() => record('correct')}><span>Correct</span></button>
+  return <main className="charades-active-screen" data-surface="active-board">
+    <button className="tap-zone tap-zone--pass" data-outcome="pass" type="button" aria-label="Pass" onClick={() => record('pass')}><span>Pass</span></button>
+    <button className="tap-zone tap-zone--correct" data-outcome="correct" type="button" aria-label="Correct" onClick={() => record('correct')}><span>Correct</span></button>
     <div className="charades-hud">
       <AbortGameDialog onConfirm={onExit} triggerClassName="text-button" />
-      <strong className={remaining <= 10 ? 'charades-timer charades-timer--urgent' : 'charades-timer'}>{remaining}</strong>
+      <strong className={remaining <= 10 ? 'charades-timer charades-timer--urgent' : 'charades-timer'} data-testid="charades-timer" data-state={remaining <= 10 ? 'urgent' : 'steady'} aria-label={`${remaining} seconds remaining`}>{remaining}</strong>
       <span>{deviceStatus.motion === 'armed' ? 'Tilt ready' : 'Tap controls'}</span>
     </div>
-    <div className="charades-card" aria-live="polite">
+    <div className="charades-card" data-testid="charades-prompt" data-surface="prompt-card" aria-live="polite">
       {session.settings.mode === 'henyo' && <span className="charades-category">{categoryLabels[session.currentCard?.category ?? 'other']}</span>}
       <h1>{session.currentCard?.word}</h1>
       {session.settings.mode === 'one-word' && <p>One word per clue-giver</p>}
@@ -90,9 +94,9 @@ export default function ActiveRoundScreen({ session, devices, deviceStatus, onEx
         <button type="button" className="henyo-answer henyo-answer--no" onClick={(event) => { event.stopPropagation(); devices.playAnswer('no') }}>Hindi / No</button>
         <button type="button" className="henyo-answer henyo-answer--maybe" onClick={(event) => { event.stopPropagation(); devices.playAnswer('maybe') }}>Pwede / Maybe</button>
       </>}
-      <button type="button" className="henyo-foul" onClick={(event) => { event.stopPropagation(); charadesStore.getState().applyFoul(Date.now()); devices.playFoul() }}>Foul (-5s)</button>
+      <button type="button" className="henyo-foul" onClick={(event) => { event.stopPropagation(); charadesStore.getState().applyFoul(Date.now()); devices.playFoul(); showFeedback('foul') }}>Foul (-5s)</button>
     </div>}
     <div className="portrait-prompt">Rotate to landscape if you can</div>
-    {flash && <div className={`charades-flash charades-flash--${flash}`} role="status">{flash === 'correct' ? 'Correct!' : 'Passed'}</div>}
+    {flash && <div className={`charades-flash charades-flash--${flash}`} role="status" data-state={flash}>{flash === 'correct' ? 'Correct!' : flash === 'pass' ? 'Passed' : 'Foul −5 seconds'}</div>}
   </main>
 }

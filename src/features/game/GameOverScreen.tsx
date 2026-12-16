@@ -43,11 +43,12 @@ export default function GameOverScreen({ audio, onChangeCategory, onReturnToSess
   }
 
   return (
-    <main className="screen result-screen">
+    <main className="screen result-screen" data-surface="result-board">
+      <span className="result-decoration" data-testid="result-decoration" aria-hidden="true"><i /><i /><i /><i /><i /></span>
       <span className="eyebrow">Round complete</span>
-      <h1>{heading}</h1>
-      {eliminated.length > 0 && <p className={`verdict verdict--${eliminated[0].role.toLowerCase()}`}>{eliminatedVerdict}</p>}
-      <div className="reveal-summary">
+      <h1 data-level="result-title">{heading}</h1>
+      {eliminated.length > 0 && <p className={`verdict verdict--${eliminated[0].role.toLowerCase()}`} role="status" data-surface="verdict">{eliminatedVerdict}</p>}
+      <div className="reveal-summary" data-surface="score-summary">
         <div><small>Secret word</small><strong>{game.currentWord}</strong></div>
       </div>
       {specialOutcomes.length > 0 && <section className="special-outcomes" aria-label="Special role outcomes">
@@ -56,7 +57,7 @@ export default function GameOverScreen({ audio, onChangeCategory, onReturnToSess
           const guess = outcome.role === 'OUTLIER'
             ? game.outlierGuesses.find((candidate) => candidate.playerId === player.id)
             : undefined
-          return <article className={`special-outcome special-outcome--${outcome.won ? 'win' : 'loss'}`} key={player.id}>
+          return <article className={`special-outcome special-outcome--${outcome.won ? 'win' : 'loss'}`} data-surface="outcome-card" data-state={outcome.won ? 'win' : 'loss'} key={player.id}>
             <strong>{player.name} {outcome.won ? 'won' : 'lost'} as {roleLabels[outcome.role]}</strong>
             <span>{outcome.reason}</span>
             {guess && <small>Guess: {guess.guess}</small>}
@@ -65,7 +66,7 @@ export default function GameOverScreen({ audio, onChangeCategory, onReturnToSess
       </section>}
       <section className="role-reveal" aria-labelledby="player-roles-title">
         <h2 id="player-roles-title">Everyone’s role</h2>
-        <ul className="role-roster" aria-label="Player roles">
+        <ul className="role-roster" data-surface="role-roster" aria-label="Player roles">
           {game.players.map((player) => <li className={`role-roster__item role-roster__item--${player.role.toLowerCase()}`} key={player.id}>
             <strong>{player.name}</strong>
             <span>{roleLabels[player.role]}</span>
@@ -77,11 +78,11 @@ export default function GameOverScreen({ audio, onChangeCategory, onReturnToSess
         <h2 id="session-stats-title">Session stats</h2>
         <SessionStatsTable session={session} />
       </section>}
-      <div className="result-actions">
-        <button className="button button--hero" type="button" onClick={() => replay()}>Play again</button>
-        <button className="button button--secondary" type="button" onClick={() => replay({ absoluteVotingEnabled: true })}>Group Vote</button>
-        <button className="button button--secondary" type="button" onClick={onChangeCategory}>Change category</button>
-        <button className="text-button" type="button" onClick={onReturnToSessions}>Return to sessions</button>
+      <div className="result-actions" data-surface="action-rack">
+        <button className="button button--hero" data-rank="primary" type="button" onClick={() => replay()}>Play again</button>
+        <button className="button button--secondary" data-rank="secondary" type="button" onClick={() => replay({ absoluteVotingEnabled: true })}>Group Vote</button>
+        <button className="button button--secondary" data-rank="secondary" type="button" onClick={onChangeCategory}>Change category</button>
+        <button className="text-button" data-rank="tertiary" type="button" onClick={onReturnToSessions}>Return to sessions</button>
       </div>
     </main>
   )

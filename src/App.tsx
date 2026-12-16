@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import AbortGameDialog from './features/game/AbortGameDialog'
 import InstallPrompt from './components/InstallPrompt'
 import UpdatePrompt from './components/UpdatePrompt'
@@ -39,6 +39,119 @@ type CategoryBombDraft = {
 
 interface AppProps {
   impostorAudioController?: ImpostorAudioController
+}
+
+type HomeGameId = 'impostor' | 'charades' | 'category-bomb' | 'roulette'
+
+const homeGames: Array<{
+  id: HomeGameId
+  label: string
+  title: string
+  description: string
+}> = [
+  { id: 'impostor', label: 'Launch game', title: 'Impostor', description: 'Find the impostors before they blend in.' },
+  { id: 'charades', label: 'Act it out', title: 'Forehead Charades', description: 'Tilt, tap, guess, and pass through four party-ready modes.' },
+  { id: 'category-bomb', label: 'Think fast', title: 'Category Bomb', description: 'Name it, tap it, and pass before the configurable timer explodes.' },
+  { id: 'roulette', label: 'Quick picker', title: 'Name Roulette', description: 'Add names or borrow a saved session, then let the wheel choose.' },
+]
+
+function GamePieceArt({ gameId }: { gameId: HomeGameId }) {
+  if (gameId === 'impostor') return <div className="piece-scene piece-scene--pawns" aria-hidden="true"><span /><span /><span /></div>
+  if (gameId === 'charades') return <div className="piece-scene piece-scene--cards" aria-hidden="true"><span /><span /><span /></div>
+  if (gameId === 'category-bomb') return <div className="piece-scene piece-scene--bomb" aria-hidden="true"><span className="bomb-token" /><span className="bomb-fuse" /></div>
+  return <div className="piece-scene piece-scene--wheel" aria-hidden="true"><span /><i /></div>
+}
+
+function HomeScreen({ onOpenGame }: { onOpenGame: (gameId: HomeGameId) => void }) {
+  const [activeIndex, setActiveIndex] = useState(0)
+  const railRef = useRef<HTMLDivElement>(null)
+  const cardRefs = useRef<Array<HTMLElement | null>>([])
+  const navigationTargetRef = useRef(0)
+  const programmaticScrollRef = useRef(false)
+
+  const moveTo = (requestedIndex: number) => {
+    const nextIndex = Math.max(0, Math.min(homeGames.length - 1, requestedIndex))
+    navigationTargetRef.current = nextIndex
+    programmaticScrollRef.current = true
+    setActiveIndex(nextIndex)
+    cardRefs.current[nextIndex]?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest', inline: 'start' })
+  }
+
+  const moveBy = (offset: number) => moveTo(navigationTargetRef.current + offset)
+
+  const syncActiveCard = () => {
+    const rail = railRef.current
+    if (!rail) return
+    const closestIndex = cardRefs.current.reduce((bestIndex, card, index) => {
+      const bestCard = cardRefs.current[bestIndex]
+      if (!card || !bestCard) return bestIndex
+      return Math.abs(card.offsetLeft - rail.scrollLeft) < Math.abs(bestCard.offsetLeft - rail.scrollLeft) ? index : bestIndex
+    }, 0)
+    if (programmaticScrollRef.current && closestIndex !== navigationTargetRef.current) return
+    programmaticScrollRef.current = false
+    navigationTargetRef.current = closestIndex
+    setActiveIndex(closestIndex)
+  }
+
+  const beginManualScroll = () => {
+    programmaticScrollRef.current = false
+  }
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    if (event.key === 'ArrowLeft') {
+      event.preventDefault()
+      moveBy(-1)
+    }
+    if (event.key === 'ArrowRight') {
+      event.preventDefault()
+      moveBy(1)
+    }
+  }
+
+  return <main className="app-shell app-shell--home">
+    <header className="brand-lockup">
+      <div className="brand-lockup__name">
+        <span className="moldy-mascot" aria-hidden="true"><i /><i /><b /></span>
+        <h1>MoldyParty</h1>
+        <span className="offline-badge">Offline ready</span>
+      </div>
+      <span className="eyebrow">Offline party games for suspicious friends</span>
+      <p>Pick a game, pass the device, and make your own fun anywhere.</p>
+    </header>
+
+    <section className="game-carousel" aria-label="Party games" tabIndex={0} onKeyDown={handleKeyDown}>
+      <div className="game-carousel__heading">
+        <div><span className="eyebrow">Pick a game</span><h2>What are we playing?</h2></div>
+        <div className="game-carousel__controls">
+          <button type="button" aria-label="Previous game" disabled={activeIndex === 0} onClick={() => moveBy(-1)}>←</button>
+          <button type="button" aria-label="Next game" disabled={activeIndex === homeGames.length - 1} onClick={() => moveBy(1)}>→</button>
+        </div>
+      </div>
+      <div className="game-carousel__rail" ref={railRef} onPointerDown={beginManualScroll} onWheel={beginManualScroll} onScroll={syncActiveCard}>
+        {homeGames.map((game, index) => <article
+          className={`game-card game-card--${game.id}`}
+          key={game.id}
+          ref={(card) => { cardRefs.current[index] = card }}
+          aria-labelledby={`${game.id}-title`}
+          data-active={index === activeIndex ? 'true' : 'false'}
+        >
+          <div className="game-card__art"><GamePieceArt gameId={game.id} /></div>
+          <div className="game-card__content">
+            <span className="pill">{game.label}</span>
+            <h2 id={`${game.id}-title`}>{game.title}</h2>
+            <p>{game.description}</p>
+            <button type="button" onClick={() => onOpenGame(game.id)}>Open {game.title} <span aria-hidden="true">→</span></button>
+          </div>
+        </article>)}
+      </div>
+      <div className="game-carousel__position">
+        <div className="game-carousel__dots" aria-hidden="true">{homeGames.map((game, index) => <i className={index === activeIndex ? 'active' : ''} key={game.id} />)}</div>
+        <span role="status" aria-live="polite">Game {activeIndex + 1} of {homeGames.length}: {homeGames[activeIndex].title}</span>
+      </div>
+    </section>
+
+    <footer>Built for pass-the-device parties</footer>
+  </main>
 }
 
 function AppContent({ impostorAudioController }: AppProps) {
@@ -225,65 +338,16 @@ function AppContent({ impostorAudioController }: AppProps) {
     }}
   />
 
-  return (
-    <main className="app-shell">
-      <header className="brand-lockup">
-        <span className="eyebrow">Offline party games for suspicious friends</span>
-        <h1>MoldyParty</h1>
-        <p>Pick a game, pass the device, and make your own fun anywhere.</p>
-      </header>
-
-      <section className="game-card" aria-labelledby="impostor-title">
-        <div className="game-card__art" aria-hidden="true">
-          <span className="spore spore--one" />
-          <span className="spore spore--two" />
-          <span className="game-card__eye">◉</span>
-        </div>
-        <div className="game-card__content">
-          <span className="pill">Launch game</span>
-          <h2 id="impostor-title">Impostor</h2>
-          <p>Find the impostors before they blend in.</p>
-          <button type="button" onClick={() => { appStore.getState().setActiveGame('impostor'); setView('sessions') }}>Open Impostor <span aria-hidden="true">→</span></button>
-        </div>
-      </section>
-
-      <section className="game-card game-card--charades" aria-labelledby="charades-title">
-        <div className="game-card__art" aria-hidden="true"><span className="game-card__eye">↕</span></div>
-        <div className="game-card__content">
-          <span className="pill">New game</span>
-          <h2 id="charades-title">Forehead Charades</h2>
-          <p>Tilt, tap, guess, and pass through four party-ready modes.</p>
-          <button type="button" onClick={() => { appStore.getState().setActiveGame('charades'); setView('charades-sessions') }}>Open Forehead Charades <span aria-hidden="true">→</span></button>
-        </div>
-      </section>
-
-      <section className="game-card game-card--category-bomb" aria-labelledby="category-bomb-title">
-        <div className="game-card__art" aria-hidden="true"><span className="game-card__eye">💣</span></div>
-        <div className="game-card__content">
-          <span className="pill">New game</span>
-          <h2 id="category-bomb-title">Category Bomb</h2>
-          <p>Name it, tap it, and pass before the configurable timer explodes.</p>
-          <button type="button" onClick={() => { setCategoryBombDraft(null); appStore.getState().setActiveGame('category-bomb'); setView('category-bomb-sessions') }}>Open Category Bomb <span aria-hidden="true">→</span></button>
-        </div>
-      </section>
-
-      <section className="game-card game-card--roulette" aria-labelledby="roulette-title">
-        <div className="game-card__art" aria-hidden="true"><span className="game-card__eye">◌</span></div>
-        <div className="game-card__content">
-          <span className="pill">Quick picker</span>
-          <h2 id="roulette-title">Name Roulette</h2>
-          <p>Add names or borrow a saved session, then let the wheel choose.</p>
-          <button type="button" onClick={() => setView('roulette')}>Open Name Roulette <span aria-hidden="true">→</span></button>
-        </div>
-      </section>
-
-      <footer>Built for pass-the-device parties</footer>
-    </main>
-  )
+  return <HomeScreen onOpenGame={(gameId) => {
+    if (gameId === 'impostor') { appStore.getState().setActiveGame('impostor'); setView('sessions') }
+    if (gameId === 'charades') { appStore.getState().setActiveGame('charades'); setView('charades-sessions') }
+    if (gameId === 'category-bomb') { setCategoryBombDraft(null); appStore.getState().setActiveGame('category-bomb'); setView('category-bomb-sessions') }
+    if (gameId === 'roulette') setView('roulette')
+  }} />
 }
 
 function App({ impostorAudioController }: AppProps) {
-  return <><AppContent impostorAudioController={impostorAudioController} /><InstallPrompt /><UpdatePrompt /></>
+  return <div className="theme-root" data-testid="theme-root" data-theme="light"><AppContent impostorAudioController={impostorAudioController} /><InstallPrompt /><UpdatePrompt /></div>
 }
 
 export default App

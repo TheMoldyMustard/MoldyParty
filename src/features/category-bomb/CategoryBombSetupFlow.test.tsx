@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import CategoryBombSetupScreen from './CategoryBombSetupScreen'
@@ -19,6 +19,19 @@ describe('Category Bomb setup and pre-round screens', () => {
   it('validates names and starts a radial setup for twelve players', async () => {
     const user = userEvent.setup()
     render(<CategoryBombSetupScreen onBack={() => undefined} initialPlayerNames={names(12)} />)
+    expect(screen.getByRole('main')).toHaveAttribute('data-surface', 'setup-board')
+    expect(screen.getByRole('region', { name: 'Who’s playing?' })).toHaveAttribute('data-surface', 'setup-card')
+    expect(screen.getByRole('region', { name: 'Screen layout' })).toHaveAttribute('data-surface', 'setup-card')
+    expect(screen.getByRole('region', { name: 'Turn rules' })).toHaveAttribute('data-surface', 'setup-card')
+    expect(screen.getByRole('status', { name: 'Screen layout mode' })).toHaveAttribute('data-state', 'radial')
+    expect(screen.getByRole('group', { name: 'Picking players' })).toHaveAttribute('data-surface', 'rule-card')
+    expect(screen.getByRole('group', { name: 'Bomb timer' })).toHaveAttribute('data-surface', 'rule-card')
+    expect(screen.getByRole('group', { name: 'Pass timing' })).toHaveAttribute('data-surface', 'rule-card')
+    expect(screen.getByRole('group', { name: 'Device' })).toHaveAttribute('data-surface', 'rule-card')
+    expect(screen.getByRole('radio', { name: /Fair cycle/i }).closest('label')).toHaveAttribute('data-selected', 'true')
+    expect(screen.getByRole('radio', { name: 'Hidden' }).closest('label')).toHaveAttribute('data-selected', 'true')
+    expect(screen.getByLabelText('Fuse minimum seconds').closest('label')).toHaveAttribute('data-field', 'fuse')
+    expect(screen.getByRole('checkbox', { name: /Add random time on pass/i }).closest('label')).toHaveAttribute('data-state', 'off')
     expect(screen.getByText('Radial board')).toBeInTheDocument()
     expect(screen.getAllByRole('textbox')).toHaveLength(12)
     await user.click(screen.getByRole('button', { name: 'Arrange players' }))
@@ -30,6 +43,7 @@ describe('Category Bomb setup and pre-round screens', () => {
     render(<CategoryBombSetupScreen onBack={() => undefined} initialPlayerNames={names(3)} rosterLocked />)
 
     expect(screen.getByText(/roster is locked for this saved session/i)).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Who’s playing?' })).toHaveAttribute('data-state', 'locked')
     expect(screen.getAllByRole('textbox')).toHaveLength(3)
     screen.getAllByRole('textbox').forEach((input) => expect(input).toBeDisabled())
     expect(screen.queryByRole('button', { name: 'Add player' })).not.toBeInTheDocument()
@@ -44,6 +58,7 @@ describe('Category Bomb setup and pre-round screens', () => {
     render(<CategoryBombSetupScreen onBack={() => undefined} initialPlayerNames={names(12)} />)
     await user.click(screen.getByRole('button', { name: 'Add player' }))
     expect(screen.getByText('Large group — current name only')).toBeInTheDocument()
+    expect(screen.getByRole('status', { name: 'Screen layout mode' })).toHaveAttribute('data-state', 'name-only')
     expect(screen.getByText(/the arrow and seating board are hidden/i)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Remove player 13' }))
     expect(screen.getByText('Radial board')).toBeInTheDocument()
@@ -62,6 +77,7 @@ describe('Category Bomb setup and pre-round screens', () => {
     render(<CategoryBombSetupScreen onBack={() => undefined} initialPlayerNames={['Alex', ' alex ']} />)
     await user.click(screen.getByRole('button', { name: 'Arrange players' }))
     expect(screen.getByRole('alert')).toHaveTextContent('Player names must be unique.')
+    expect(screen.getByRole('alert')).toHaveAttribute('data-tone', 'danger')
     expect(categoryBombStore.getState().round).toBeNull()
   })
 
@@ -78,6 +94,7 @@ describe('Category Bomb setup and pre-round screens', () => {
     expect(maximum).toHaveValue(3)
 
     await user.click(toggle)
+    expect(toggle.closest('label')).toHaveAttribute('data-state', 'on')
     await user.clear(minimum)
     await user.type(minimum, '1.2')
     await user.clear(maximum)
@@ -168,15 +185,34 @@ describe('Category Bomb setup and pre-round screens', () => {
     const before = categoryBombStore.getState().round!
     const [first, second] = before.settings.players
     const user = userEvent.setup()
-    render(<CategoryBombPlacementScreen round={before} onBack={() => undefined} />)
+    const onBack = vi.fn()
+    render(<CategoryBombPlacementScreen round={before} onBack={onBack} />)
+    expect(screen.getByRole('main')).toHaveAttribute('data-surface', 'placement-table')
+    expect(screen.getByRole('group', { name: 'Player seating board' })).toHaveAttribute('data-surface', 'tabletop-board')
     expect(screen.getByTestId('category-bomb-placement-arrow')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: `Move ${first.name}` }))
+    expect(screen.getByRole('button', { name: `Selected ${first.name}` })).toHaveAttribute('data-state', 'selected')
     expect(screen.getByTestId('category-bomb-placement-arrow').style.rotate).toMatch(/deg/)
     await user.click(screen.getByRole('button', { name: `Swap with ${second.name}` }))
     expect(screen.getByRole('status')).toHaveTextContent(`${first.name} and ${second.name} swapped`)
     expect(categoryBombStore.getState().round?.settings.players[0].seat).toBe(second.seat)
+    await user.click(screen.getByRole('button', { name: '← Setup' }))
+    expect(onBack).toHaveBeenCalledTimes(1)
     await user.click(screen.getByRole('button', { name: 'Arm bomb' }))
     expect(categoryBombStore.getState().round?.phase).toBe('ACTIVE')
+  })
+
+  it('fits every supported radial seat and wraps long player names', () => {
+    const playerNames = names(12)
+    playerNames[0] = 'W'.repeat(24)
+    categoryBombStore.getState().startSetup(playerNames, 'fair-cycle')
+    const round = categoryBombStore.getState().round!
+    render(<CategoryBombPlacementScreen round={round} onBack={() => undefined} />)
+
+    const board = screen.getByRole('group', { name: 'Player seating board' })
+    expect(screen.getAllByTestId('category-bomb-seat')).toHaveLength(12)
+    expect(screen.getByText(playerNames[0])).toHaveAttribute('data-wrap', 'anywhere')
+    expect(board).toHaveAttribute('data-player-count', '12')
   })
 
   it('counts player-name length consistently for supplementary characters', async () => {
@@ -206,10 +242,29 @@ describe('Category Bomb setup and pre-round screens', () => {
     const round = categoryBombStore.getState().round!
     const user = userEvent.setup()
     render(<CategoryBombReadyScreen round={round} onBack={() => undefined} />)
+    expect(screen.getByRole('main')).toHaveAttribute('data-surface', 'ready-card')
+    expect(screen.getByRole('main')).toHaveAttribute('data-context', 'name-only')
     expect(screen.queryByTestId('category-bomb-placement-arrow')).not.toBeInTheDocument()
     expect(screen.queryByTestId('category-bomb-seat')).not.toBeInTheDocument()
     expect(screen.getByText(/current player's name will fill the screen/i)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Arm bomb' }))
     expect(categoryBombStore.getState().round?.phase).toBe('ACTIVE')
+  })
+
+  it('wraps a long ready category and exposes back and arm actions', async () => {
+    categoryBombStore.getState().startSetup(names(13), 'fair-cycle')
+    const longCategory = 'Things You Might Discover During a Very Long Family Road Trip'
+    const round = { ...categoryBombStore.getState().round!, categoryLabel: longCategory }
+    const onBack = vi.fn()
+    const onArm = vi.fn()
+    const user = userEvent.setup()
+    render(<CategoryBombReadyScreen round={round} onBack={onBack} onArm={onArm} />)
+
+    expect(screen.getByText(longCategory)).toHaveAttribute('data-wrap', 'anywhere')
+    expect(screen.getByText(longCategory).closest('div')).toHaveAttribute('data-surface', 'category-card')
+    await user.click(screen.getByRole('button', { name: '← Setup' }))
+    await user.click(screen.getByRole('button', { name: 'Arm bomb' }))
+    expect(onBack).toHaveBeenCalledTimes(1)
+    expect(onArm).toHaveBeenCalledTimes(1)
   })
 })

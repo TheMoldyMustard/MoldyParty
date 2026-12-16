@@ -19,7 +19,7 @@ export default function CategoryBombTimer({ display, deadlineMs, startedAtMs, no
   const label = `${remainingSeconds} ${remainingSeconds === 1 ? 'second' : 'seconds'} remaining`
   const ringStyle = { '--timer-progress': `${progress}%` } as CSSProperties
 
-  return <div className={`category-bomb-timer category-bomb-timer--${display}`} role="timer" aria-label={label}>
+  return <div className={`category-bomb-timer category-bomb-timer--${display}`} role="timer" aria-label={label} data-surface="timer-token" data-display={display} data-state={remainingSeconds <= 10 ? 'urgent' : 'steady'}>
     {showRing
       ? <div className="category-bomb-timer__ring" style={ringStyle} aria-hidden="true">
           {showNumber && <span className="category-bomb-timer__number">{remainingSeconds}</span>}

@@ -36,14 +36,14 @@ export default function CategoryPicker({ focusOnMount = false, packs, selectedId
   }, [packs])
 
   return (
-    <section className="setup-section" aria-labelledby="category-title">
+    <section className="setup-section" data-surface="setup-card" aria-labelledby="category-title">
       <div className="section-heading">
         <div><span className="step-number">02</span><h2 id="category-title" ref={headingRef} tabIndex={-1}>Pick a category</h2></div>
         <button className="text-button" type="button" onClick={onManagePacks}>Manage custom packs</button>
       </div>
       <div className="category-grid" ref={gridRef}>
         {packs.map((pack) => (
-          <label className={`category-option ${selectedId === pack.id ? 'category-option--selected' : ''}`} key={pack.id}>
+          <label className={`category-option ${selectedId === pack.id ? 'category-option--selected' : ''}`} data-surface="category-tile" data-selected={selectedId === pack.id ? 'true' : 'false'} key={pack.id}>
             <input type="radio" name="category" value={pack.id} checked={selectedId === pack.id} onChange={() => onSelect(pack.id)} />
             <span className="category-icon" aria-hidden="true">{pack.source === 'custom' ? '✦' : pack.packName === 'Animals' ? '◌' : pack.packName === 'Places' ? '⌂' : '◆'}</span>
             <strong className="category-option__name">{pack.packName}</strong>

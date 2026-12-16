@@ -46,7 +46,10 @@ describe('Get Ready tilt calibration', () => {
     const devices = controller({ motion: 'calibrating-neutral', wake: true, landscape: true })
     const view = render(<GetReadyScreen session={session} devices={devices} deviceStatus={{ motion: 'calibrating-neutral', wake: true, landscape: true }} onExit={vi.fn()} />)
 
+    expect(screen.getByRole('main')).toHaveAttribute('data-surface', 'face-down-card')
+    expect(screen.getByRole('main')).toHaveAttribute('data-state', 'idle')
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Start Get Ready' })); await Promise.resolve() })
+    expect(screen.getByRole('main')).toHaveAttribute('data-state', 'calibrating')
     expect(screen.getByText('Hold the phone neutral on your forehead')).toBeInTheDocument()
     expect(screen.queryByText('3')).not.toBeInTheDocument()
 
@@ -56,6 +59,8 @@ describe('Get Ready tilt calibration', () => {
     expect(screen.getByText('Return the phone to neutral')).toBeInTheDocument()
     view.rerender(<GetReadyScreen session={session} devices={devices} deviceStatus={{ motion: 'armed', wake: true, landscape: true }} onExit={vi.fn()} />)
     await act(async () => { await vi.advanceTimersByTimeAsync(0) })
+    expect(screen.getByRole('main')).toHaveAttribute('data-state', 'countdown')
+    expect(screen.getByRole('status')).toHaveAttribute('data-surface', 'countdown-tile')
     expect(screen.getByText('3')).toBeInTheDocument()
 
     await finishCountdown()
@@ -128,8 +133,25 @@ describe('Get Ready tilt calibration', () => {
 
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Start Get Ready' })); await Promise.resolve() })
     expect(screen.getByText('3')).toBeInTheDocument()
+    if (motion === 'denied' || motion === 'failed') {
+      expect(screen.getByRole('main')).toHaveAttribute('data-state', 'unavailable')
+      expect(screen.getByText(/Motion unavailable/)).toHaveAttribute('data-tone', 'warning')
+    }
     await finishCountdown()
     expect(devices.beginGameplay).toHaveBeenCalledTimes(1)
     expect(charadesStore.getState().session?.phase).toBe('ACTIVE')
+  })
+
+  it('keeps the exit action visible and confirms leaving before the countdown', async () => {
+    const session = charadesStore.getState().session!
+    const devices = controller({ motion: 'off', wake: false, landscape: false })
+    const onExit = vi.fn()
+    render(<GetReadyScreen session={session} devices={devices} deviceStatus={{ motion: 'off', wake: false, landscape: false }} onExit={onExit} />)
+
+    expect(screen.getByRole('button', { name: 'Abort game' })).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Abort game' }))
+    const dialog = screen.getByRole('dialog', { name: 'Abort this game?' })
+    fireEvent.click(dialog.querySelector('.button--danger') as HTMLButtonElement)
+    expect(onExit).toHaveBeenCalledTimes(1)
   })
 })

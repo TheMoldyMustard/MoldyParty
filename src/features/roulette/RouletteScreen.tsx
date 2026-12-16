@@ -23,7 +23,7 @@ interface NameDraft {
   name: string
 }
 
-const WHEEL_COLORS = ['#c7f36b', '#ff8d83', '#b59cff', '#ffcf70', '#7fd9c4', '#f398d0', '#8fc7ff', '#f4efcf']
+const WHEEL_COLORS = ['var(--wheel-1)', 'var(--wheel-2)', 'var(--wheel-3)', 'var(--wheel-4)', 'var(--wheel-5)', 'var(--wheel-6)', 'var(--wheel-7)', 'var(--wheel-8)']
 const NUMBERED_SECTOR_THRESHOLD = 8
 
 function pointOnWheel(angleDegrees: number, radius: number) {
@@ -165,13 +165,15 @@ export default function RouletteScreen({
     )
   }
 
-  return <main className="screen screen--roulette">
-    <nav className="topbar"><button className="text-button" type="button" onClick={() => { audio.cancel(); onBack() }}>← MoldyParty</button><span>Quick picker</span></nav>
+  const wheelState = winner ? 'winner' : spinning ? 'spinning' : wheelNames.length >= 2 ? 'ready' : 'empty'
+
+  return <main className="screen screen--roulette" data-surface="roulette-table">
+    <nav className="topbar"><button className="text-button" data-action="back" type="button" onClick={() => { audio.cancel(); onBack() }}>← MoldyParty</button><span>Quick picker</span></nav>
     <header className="screen-heading"><span className="eyebrow">Leave it to chance</span><h1 ref={headingRef} tabIndex={-1}>Name Roulette</h1><p>Enter names or borrow a saved session roster, then spin to pick one.</p></header>
 
     <div className="roulette-layout">
-      <section className="roulette-setup" aria-labelledby="roulette-names-title">
-        {rosterOptions.length > 0 && <div className="roulette-session-picker">
+      <section className="roulette-setup" data-surface="setup-card" aria-labelledby="roulette-names-title">
+        {rosterOptions.length > 0 && <div className="roulette-session-picker" data-surface="roster-picker">
           <label htmlFor="roulette-session-roster">Pick names from a saved session</label>
           <div className="roulette-session-picker__controls">
             <select id="roulette-session-roster" aria-label="Saved session roster" value={selectedRosterId} disabled={spinning} onChange={(event) => setSelectedRosterId(event.target.value)}>
@@ -205,28 +207,28 @@ export default function RouletteScreen({
         {errors.length > 0 && <div className="error-box" role="alert" tabIndex={-1} ref={errorRef}>{errors.map((error) => <p key={error}>{error}</p>)}</div>}
       </section>
 
-      <section className="roulette-stage" aria-labelledby="roulette-wheel-title">
+      <section className="roulette-stage" data-surface="wheel-stage" data-state={wheelState} aria-labelledby="roulette-wheel-title">
         <div className="section-heading"><div><span className="step-number">02</span><h2 id="roulette-wheel-title">Spin the wheel</h2></div></div>
         {wheelNames.length >= 2 ? <div className="roulette-wheel-wrap">
           <span className="roulette-pointer" aria-hidden="true" />
-          <svg className={`roulette-wheel${spinning ? ' roulette-wheel--spinning' : ''}`} viewBox="0 0 200 200" role="img" aria-label={`Roulette wheel with ${wheelNames.length} names`} style={{ transform: `rotate(${rotation}deg)`, transitionDuration: `${spinDurationMs}ms` }}>
+          <svg className={`roulette-wheel${spinning ? ' roulette-wheel--spinning' : ''}`} data-surface="wheel-token" data-state={wheelState} viewBox="0 0 200 200" role="img" aria-label={`Roulette wheel with ${wheelNames.length} names`} style={{ transform: `rotate(${rotation}deg)`, transitionDuration: `${spinDurationMs}ms` }}>
             {wheelNames.map((name, index) => {
               const center = rouletteSectorCenterDegrees(index, wheelNames.length)
               const useNumberLabels = wheelNames.length > NUMBERED_SECTOR_THRESHOLD
               const labelPoint = pointOnWheel(center, useNumberLabels ? 73 : 61)
               return <g key={`${index}-${name}`}>
-                <path d={sectorPath(index, wheelNames.length)} fill={WHEEL_COLORS[index % WHEEL_COLORS.length]} stroke="#24112f" strokeWidth="1"><title>{name}</title></path>
+                <path d={sectorPath(index, wheelNames.length)} fill={WHEEL_COLORS[index % WHEEL_COLORS.length]} stroke="var(--text)" strokeWidth="1"><title>{name}</title></path>
                 <text x={labelPoint.x} y={labelPoint.y} textAnchor="middle" dominantBaseline="middle" className={useNumberLabels ? 'roulette-wheel__number' : 'roulette-wheel__label'}>{visibleWheelLabel(name, index, wheelNames.length)}</text>
               </g>
             })}
-            <circle cx="100" cy="100" r="13" fill="#24112f" />
-            <circle cx="100" cy="100" r="6" fill="#fff5d7" />
+            <circle cx="100" cy="100" r="13" fill="var(--text)" />
+            <circle cx="100" cy="100" r="6" fill="var(--surface)" />
           </svg>
-        </div> : <div className="roulette-placeholder"><span aria-hidden="true">◌</span><p>Fill in at least two unique names to build the wheel.</p></div>}
+        </div> : <div className="roulette-placeholder" data-surface="empty-wheel" data-state="empty"><span className="roulette-empty-piece" aria-hidden="true"><i /><i /><i /><i /></span><p>Fill in at least two unique names to build the wheel.</p></div>}
 
-        {winner && <div className="roulette-winner"><span>Winner</span><h2 tabIndex={-1} ref={winnerRef}>{winner} wins!</h2></div>}
+        {winner && <div className="roulette-winner" data-surface="winner-card" data-state="winner"><span>Winner</span><h2 tabIndex={-1} ref={winnerRef}>{winner} wins!</h2></div>}
         <p className="sr-only" role="status" aria-live="polite">{announcement}</p>
-        <button className="button button--hero button--wide" type="button" disabled={spinning} onClick={spin}>{winner ? 'Spin again' : spinning ? 'Spinning…' : 'Spin the wheel'}</button>
+        <button className="button button--hero button--wide" data-action="primary" type="button" disabled={spinning} onClick={spin}>{winner ? 'Spin again' : spinning ? 'Spinning…' : 'Spin the wheel'}</button>
       </section>
     </div>
   </main>

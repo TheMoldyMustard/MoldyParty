@@ -39,19 +39,20 @@ export default function VotingScreen({ audio }: VotingScreenProps) {
   }
 
   return (
-    <main className="screen voting-screen">
+    <main className="screen voting-screen" data-surface="voting-board">
       <span className="eyebrow">{isGroupVote ? 'Group Vote' : `${voter.name}’s secret ballot`}</span>
       <h1>Who should be voted out?</h1>
       <p>{isGroupVote
         ? `Everyone chooses together. Select up to ${game.impostorCount} player${game.impostorCount === 1 ? '' : 's'}, then lock in the result.`
         : `Choose up to ${game.impostorCount} player${game.impostorCount === 1 ? '' : 's'}. Your choice stays hidden after you lock it in.`}</p>
-      <div className="ballot-grid" role="group" aria-label={`Vote for up to ${game.impostorCount} player${game.impostorCount === 1 ? '' : 's'}`}>
-        {game.players.filter((player) => isGroupVote || player.id !== voter.id).map((player) => (
-          <button aria-pressed={selectedIds.includes(player.id)} className={selectedIds.includes(player.id) ? 'selected' : ''} type="button" key={player.id} onClick={() => castVote(player.id)}>{player.name}</button>
-        ))}
-        {!isGroupVote && <button aria-pressed={pendingVote === null} className={`skip ${pendingVote === null ? 'selected' : ''}`} type="button" onClick={() => castVote(null)}>Skip vote</button>}
+      <div className="ballot-grid" role="group" data-surface="ballot-board" aria-label={`Vote for up to ${game.impostorCount} player${game.impostorCount === 1 ? '' : 's'}`}>
+        {game.players.filter((player) => isGroupVote || player.id !== voter.id).map((player) => {
+          const selected = selectedIds.includes(player.id)
+          return <button aria-pressed={selected} data-surface="ballot-tile" data-state={selected ? 'selected' : 'unselected'} className={selected ? 'selected' : ''} type="button" key={player.id} onClick={() => castVote(player.id)}>{player.name}</button>
+        })}
+        {!isGroupVote && <button aria-pressed={pendingVote === null} data-surface="ballot-tile" data-kind="skip" data-state={pendingVote === null ? 'selected' : 'unselected'} className={`skip ${pendingVote === null ? 'selected' : ''}`} type="button" onClick={() => castVote(null)}>Skip vote</button>}
       </div>
-      <button className="button button--hero" type="button" disabled={pendingVote === undefined || (Array.isArray(pendingVote) && pendingVote.length === 0)} onClick={lockVote}>{isGroupVote ? 'Decide the vote' : 'Lock in vote'}</button>
+      <button className="button button--hero" data-action="primary" type="button" disabled={pendingVote === undefined || (Array.isArray(pendingVote) && pendingVote.length === 0)} onClick={lockVote}>{isGroupVote ? 'Decide the vote' : 'Lock in vote'}</button>
     </main>
   )
 }

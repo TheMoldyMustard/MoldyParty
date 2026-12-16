@@ -26,7 +26,9 @@ describe('Name Roulette screen', () => {
     const user = userEvent.setup()
     render(<RouletteScreen onBack={() => undefined} />)
 
-    expect(screen.getByRole('heading', { name: 'Name Roulette' })).toBeInTheDocument()
+    expect(screen.getByRole('main')).toHaveAttribute('data-surface', 'roulette-table')
+    expect(screen.getByRole('heading', { name: 'Who’s on the wheel?' }).closest('[data-surface="setup-card"]')).toBeInTheDocument()
+    expect(screen.getByText('Fill in at least two unique names to build the wheel.').closest('[data-surface="empty-wheel"]')).toHaveAttribute('data-state', 'empty')
     expect(screen.getAllByRole('textbox')).toHaveLength(2)
     expect(screen.queryByRole('button', { name: /Remove name/i })).not.toBeInTheDocument()
 
@@ -47,6 +49,7 @@ describe('Name Roulette screen', () => {
     await user.selectOptions(screen.getByLabelText('Saved session roster'), 'impostor:one')
     await user.click(screen.getByRole('button', { name: 'Use session names' }))
 
+    expect(screen.getByLabelText('Saved session roster').closest('[data-surface="roster-picker"]')).toBeInTheDocument()
     expect(screen.getAllByRole('textbox').map((input) => (input as HTMLInputElement).value)).toEqual(sourceNames)
     expect(screen.getByRole('status')).toHaveTextContent('Copied 3 names from Impostor · Friday Crew.')
     await user.clear(screen.getByLabelText('Name 1'))
@@ -112,6 +115,7 @@ describe('Name Roulette screen', () => {
 
     const spin = screen.getByRole('button', { name: 'Spin the wheel' })
     fireEvent.click(spin)
+    expect(screen.getByRole('img', { name: 'Roulette wheel with 2 names' })).toHaveAttribute('data-state', 'spinning')
     expect(spin).toBeDisabled()
     expect(screen.getAllByRole('textbox')[0]).toBeDisabled()
     expect(random).toHaveBeenCalledTimes(1)
@@ -119,7 +123,8 @@ describe('Name Roulette screen', () => {
 
     act(() => vi.advanceTimersByTime(1_000))
 
-    expect(screen.getByRole('heading', { name: 'Blair wins!' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Blair wins!' }).closest('[data-surface="winner-card"]')).toHaveAttribute('data-state', 'winner')
+    expect(screen.getByRole('img', { name: 'Roulette wheel with 2 names' })).toHaveAttribute('data-state', 'winner')
     expect(screen.getByRole('status')).toHaveTextContent('The wheel picked Blair.')
     expect(random).toHaveBeenCalledTimes(1)
     expect(screen.getByRole('button', { name: 'Spin again' })).toBeEnabled()
@@ -196,7 +201,9 @@ describe('Name Roulette screen', () => {
     const user = userEvent.setup()
     render(<RouletteScreen onBack={onBack} />)
 
-    await user.click(screen.getByRole('button', { name: '← MoldyParty' }))
+    const back = screen.getByRole('button', { name: '← MoldyParty' })
+    expect(back).toHaveAttribute('data-action', 'back')
+    await user.click(back)
 
     expect(onBack).toHaveBeenCalledTimes(1)
   })

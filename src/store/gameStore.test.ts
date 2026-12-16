@@ -419,6 +419,21 @@ describe('game store', () => {
     expect(store.getState().pendingVote).toEqual(['player-2', 'player-3'])
   })
 
+  it('replaces the selected target in a one-impostor ballot', () => {
+    const store = createGameStore('single-target-replacement', () => 0)
+    store.getState().startGame(setup)
+    store.getState().confirmRole()
+    store.getState().confirmRole()
+    store.getState().confirmRole()
+    store.getState().beginVoting()
+    store.getState().showVote()
+
+    store.getState().castVote('player-2')
+    store.getState().castVote('player-3')
+
+    expect(store.getState().pendingVote).toEqual(['player-3'])
+  })
+
   it('starts Group Vote ready without a pass-device handoff', () => {
     const store = createGameStore('absolute-vote-flow', () => 0)
     store.getState().startGame({ ...setup, impostorCount: 2, absoluteVotingEnabled: true })

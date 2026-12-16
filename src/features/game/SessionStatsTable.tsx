@@ -14,7 +14,7 @@ const roleLabels: Record<PlayerRole, string> = {
 const roles = Object.keys(roleLabels) as PlayerRole[]
 
 export default function SessionStatsTable({ session }: SessionStatsTableProps) {
-  return <div className="session-stats-wrap">
+  return <div className="session-stats-wrap" data-surface="score-table">
     <table className="session-stats" aria-label={`${session.name} session stats`}>
       <thead><tr>
         <th>Player</th><th>Rounds</th><th>Total W–L</th><th>By role</th><th>Correct impostor votes</th><th>Wrong Innocent guesses</th><th>Voted for Jester</th><th>Voted out as Jester</th><th>Correct Outlier words</th>

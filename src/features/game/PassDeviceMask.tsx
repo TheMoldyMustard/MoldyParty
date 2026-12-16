@@ -10,8 +10,8 @@ interface PassDeviceMaskProps {
 
 export default function PassDeviceMask({ playerName, eyebrow, actionLabel, onReady, secondaryActionLabel, onSecondaryAction, round }: PassDeviceMaskProps) {
   return (
-    <main className="screen private-screen">
-      <div className="private-screen__orb" aria-hidden="true">◉</div>
+    <main className="screen private-screen private-screen--handoff" data-surface="face-down-card">
+      <div className="private-screen__orb" aria-hidden="true"><i /><i /><i /></div>
       {round && <span className="round-badge">Round {round}</span>}
       <span className="eyebrow">{eyebrow}</span>
       <h1>Pass to {playerName}</h1>

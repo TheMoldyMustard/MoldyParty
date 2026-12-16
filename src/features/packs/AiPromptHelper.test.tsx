@@ -92,5 +92,7 @@ describe('AiPromptHelper', () => {
 
     expect(writeText).toHaveBeenCalledWith(expect.stringContaining('concrete nouns suitable for Pinoy Henyo'))
     expect(screen.getByRole('status')).toHaveTextContent('Prompt copied')
+    expect(screen.getByRole('status')).toHaveAttribute('data-tone', 'success')
+    expect(screen.getByRole('complementary', { name: 'Generate a ready-to-import pack' })).toHaveAttribute('data-surface', 'prompt-card')
   })
 })

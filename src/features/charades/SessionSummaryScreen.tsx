@@ -11,10 +11,16 @@ export default function SessionSummaryScreen({ session, onExit }: SessionSummary
   if (!teams) return null
   const best = Math.max(...scores)
   const tied = scores[0] === scores[1]
-  return <main className="screen charades-summary-screen">
+  const trackingState = session.turnSummaries.every((summary) => summary.holderPlayerId !== null) ? 'tracked' : 'legacy'
+  return <main className="screen charades-summary-screen charades-session-summary" data-surface="final-scoreboard">
+    <span className="result-decoration" aria-hidden="true"><i /><i /><i /><i /><i /></span>
     <span className="eyebrow">Team Relay complete</span>
     <h1>{tied ? 'It’s a tie!' : `${teams[scores[0] === best ? 0 : 1].name} wins!`}</h1>
-    <div className="relay-scoreboard">{teams.map((team, index) => <article className={scores[index] === best ? 'relay-score relay-score--leader' : 'relay-score'} key={team.id}><strong>{team.name}</strong><span>{scores[index]} points</span><small>{session.teamTurnCounts[index]} turns</small></article>)}</div>
-    <button className="button button--hero" type="button" onClick={onExit}>Return to sessions</button>
+    <p className="tracking-status" role="status" data-state={trackingState}>{trackingState === 'tracked' ? 'All turns were tracked to players.' : 'Legacy turns are included in team totals but are not attributed to individual players.'}</p>
+    <div className="relay-scoreboard" data-surface="ranking-board">{teams.map((team, index) => {
+      const rank = scores[index] === best ? 'leader' : 'runner-up'
+      return <article className={rank === 'leader' ? 'relay-score relay-score--leader' : 'relay-score'} data-rank={rank} key={team.id}><strong>{team.name}</strong><span>{scores[index]} points</span><small>{session.teamTurnCounts[index]} turns</small></article>
+    })}</div>
+    <button className="button button--hero" data-rank="primary" type="button" onClick={onExit}>Return to sessions</button>
   </main>
 }
