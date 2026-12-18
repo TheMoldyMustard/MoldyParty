@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import AbortGameDialog from './features/game/AbortGameDialog'
 import InstallPrompt from './components/InstallPrompt'
 import UpdatePrompt from './components/UpdatePrompt'
@@ -16,26 +16,18 @@ import CharadesSetupScreen from './features/charades/CharadesSetupScreen'
 import CharadesSessionManagerScreen from './features/charades/CharadesSessionManagerScreen'
 import { appStore, resolveActiveGame, useAppStore } from './store/appStore'
 import { charadesStore, useCharadesStore } from './store/charadesStore'
-import CategoryBombSetupScreen from './features/category-bomb/CategoryBombSetupScreen'
+import CategoryBombSetupScreen, { type CategoryBombSetupDraft } from './features/category-bomb/CategoryBombSetupScreen'
 import CategoryBombGame from './features/category-bomb/CategoryBombGame'
 import CategoryBombSessionManagerScreen from './features/category-bomb/CategoryBombSessionManagerScreen'
+import CategoryBombCategoryManager from './features/category-bomb/CategoryBombCategoryManager'
 import { categoryBombStore, useCategoryBombStore } from './store/categoryBombStore'
-import type { CategoryBombTimerDisplay, CategoryBombTurnPolicy } from './domain/categoryBomb'
+import type { CategoryBombCategory } from './domain/categoryBombCategories'
 import RouletteScreen from './features/roulette/RouletteScreen'
 import { createRouletteRosterOptions } from './features/roulette/sessionRosters'
 import { useImpostorAudio, type ImpostorAudioController } from './features/game/useImpostorAudio'
 
-type AppView = 'home' | 'sessions' | 'lobby' | 'packs' | 'charades-sessions' | 'charades' | 'charades-packs' | 'category-bomb-sessions' | 'category-bomb' | 'roulette'
-type CategoryBombDraft = {
-  playerNames: string[]
-  turnPolicy: CategoryBombTurnPolicy
-  passTimeBonusEnabled: boolean
-  passTimeBonusMinSeconds: number
-  passTimeBonusMaxSeconds: number
-  timerDisplay: CategoryBombTimerDisplay
-  fuseMinSeconds: number
-  fuseMaxSeconds: number
-}
+type AppView = 'home' | 'sessions' | 'lobby' | 'packs' | 'charades-sessions' | 'charades' | 'charades-packs' | 'category-bomb-sessions' | 'category-bomb' | 'category-bomb-categories' | 'roulette'
+type CategoryBombDraft = CategoryBombSetupDraft
 
 interface AppProps {
   impostorAudioController?: ImpostorAudioController
@@ -165,6 +157,12 @@ function AppContent({ impostorAudioController }: AppProps) {
   const [categoryBombDraft, setCategoryBombDraft] = useState<CategoryBombDraft | null>(null)
   const [categoryBombRecoveryNotice, setCategoryBombRecoveryNotice] = useState('')
   const [charadesRecoveryNotice, setCharadesRecoveryNotice] = useState('')
+  const handleCategoryLibraryChanged = useCallback((categories: CategoryBombCategory[]) => {
+    setCategoryBombDraft((current) => current ? {
+      ...current,
+      categoryPool: categories.filter((category) => category.enabled).map(({ id, label }) => ({ id, label })),
+    } : current)
+  }, [])
   const game = useGameStore((state) => state.game)
   const changeCategory = useGameStore((state) => state.changeCategory)
   const returnToLobby = useGameStore((state) => state.returnToLobby)
@@ -217,6 +215,9 @@ function AppContent({ impostorAudioController }: AppProps) {
     onExit={() => { categoryBombStore.getState().reset(); appStore.getState().setActiveGame(null); setCategoryBombDraft(null); setView('category-bomb-sessions') }}
     onSetup={() => {
       const round = categoryBombStore.getState().round
+      const session = categoryBombStore.getState().activeSessionId
+        ? categoryBombStore.getState().sessionsById[categoryBombStore.getState().activeSessionId!]
+        : null
       if (round) setCategoryBombDraft({
         playerNames: round.settings.players.map((player) => player.name),
         turnPolicy: round.settings.turnPolicy,
@@ -226,6 +227,7 @@ function AppContent({ impostorAudioController }: AppProps) {
         timerDisplay: round.settings.timerDisplay,
         fuseMinSeconds: round.settings.fuseMinSeconds,
         fuseMaxSeconds: round.settings.fuseMaxSeconds,
+        categoryPool: session?.setup.categoryPool ?? [],
       })
       categoryBombStore.getState().editSetup()
       appStore.getState().setActiveGame(null)
@@ -313,12 +315,17 @@ function AppContent({ impostorAudioController }: AppProps) {
           timerDisplay: session.setup.timerDisplay,
           fuseMinSeconds: session.setup.fuseMinSeconds,
           fuseMaxSeconds: session.setup.fuseMaxSeconds,
+          categoryPool: session.setup.categoryPool,
         } : null)
         setView('category-bomb')
       } else {
         appStore.getState().setActiveGame('category-bomb')
       }
     }}
+  />
+  if (view === 'category-bomb-categories') return <CategoryBombCategoryManager
+    onBack={() => setView('category-bomb')}
+    onChanged={handleCategoryLibraryChanged}
   />
   if (view === 'category-bomb') return <CategoryBombSetupScreen
     initialPlayerNames={categoryBombDraft?.playerNames ?? activeCategoryBombSession?.players.map((player) => player.name)}
@@ -329,7 +336,9 @@ function AppContent({ impostorAudioController }: AppProps) {
     initialTimerDisplay={categoryBombDraft?.timerDisplay ?? activeCategoryBombSession?.setup.timerDisplay}
     initialFuseMinSeconds={categoryBombDraft?.fuseMinSeconds ?? activeCategoryBombSession?.setup.fuseMinSeconds}
     initialFuseMaxSeconds={categoryBombDraft?.fuseMaxSeconds ?? activeCategoryBombSession?.setup.fuseMaxSeconds}
-    rosterLocked={Boolean(activeCategoryBombSession)}
+    initialCategoryPool={categoryBombDraft?.categoryPool ?? activeCategoryBombSession?.setup.categoryPool}
+    playerRemovalLocked={Boolean(activeCategoryBombSession)}
+    onManageCategories={(draft) => { setCategoryBombDraft(draft); setView('category-bomb-categories') }}
     onBack={() => {
       categoryBombStore.setState({ round: null, activeSessionId: null, pendingSessionName: null })
       appStore.getState().setActiveGame(null)

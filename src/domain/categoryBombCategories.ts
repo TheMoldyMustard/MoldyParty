@@ -3,6 +3,14 @@ export interface CategoryBombPrompt {
   label: string
 }
 
+export interface CategoryBombCategory extends CategoryBombPrompt {
+  source: 'builtIn' | 'custom'
+  enabled: boolean
+  exampleAnswers?: string[]
+  createdAt?: string
+  updatedAt?: string
+}
+
 export const categoryBombPrompts: CategoryBombPrompt[] = [
   { id: 'animals', label: 'Animals' },
   { id: 'countries', label: 'Countries' },
@@ -25,3 +33,9 @@ export const categoryBombPrompts: CategoryBombPrompt[] = [
   { id: 'verbs', label: 'Action words' },
   { id: 'things-that-fly', label: 'Things that fly' },
 ]
+
+export const builtInCategoryBombCategories: CategoryBombCategory[] = categoryBombPrompts.map((prompt) => ({
+  ...prompt,
+  source: 'builtIn',
+  enabled: true,
+}))

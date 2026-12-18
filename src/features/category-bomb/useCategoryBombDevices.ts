@@ -5,6 +5,7 @@ import { createWakeLockManager, type WakeLockLike } from '../charades/wakeLock'
 
 export interface CategoryBombDeviceController {
   start(): Promise<void>
+  playCountdown(second: number): void
   playAccept(): void
   playExplosion(): void
   stop(): Promise<void>
@@ -28,10 +29,14 @@ export function useCategoryBombDevices(): CategoryBombDeviceController {
     return {
       async start() {
         audio.setEnabled(settings.current.soundEnabled)
+        audio.resetCountdown()
         await Promise.allSettled([
           settings.current.soundEnabled ? audio.unlock() : Promise.resolve(false),
           wakeLock.acquire(),
         ])
+      },
+      playCountdown(second) {
+        audio.playCountdown(second)
       },
       playAccept() {
         audio.play('bomb-accept')

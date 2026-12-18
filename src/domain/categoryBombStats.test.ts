@@ -37,6 +37,7 @@ describe('Category Bomb session statistics', () => {
       timerExplosions: 0,
       foulExplosions: 1,
       categoryId: round.categoryId,
+      categoryLabel: round.categoryLabel,
     })
   })
 

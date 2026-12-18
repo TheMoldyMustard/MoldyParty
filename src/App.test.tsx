@@ -188,6 +188,28 @@ describe('MoldyParty app shell', () => {
     expect(screen.getByRole('radio', { name: 'Number and circle' })).toBeChecked()
     expect(screen.getByLabelText('Fuse minimum seconds')).toHaveValue(75)
     expect(screen.getByLabelText('Fuse maximum seconds')).toHaveValue(90)
+    expect(screen.getByRole('button', { name: 'Add player' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Player 1 name')).toBeEnabled()
+  })
+
+  it('opens the Category Bomb library and preserves the setup draft on return', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await user.click(screen.getByRole('button', { name: 'Open Category Bomb' }))
+    await user.click(screen.getByRole('button', { name: 'Create new session' }))
+    await user.type(screen.getByLabelText('Session name'), 'Library Crew')
+    await user.click(screen.getByRole('button', { name: 'Set up session' }))
+    await user.type(screen.getByLabelText('Player 1 name'), 'Alex')
+
+    await user.click(screen.getByRole('button', { name: 'Manage category library' }))
+    expect(screen.getByRole('heading', { name: 'Category library' })).toBeInTheDocument()
+    await user.type(screen.getByLabelText('New category'), 'Things unique to this test')
+    await user.click(screen.getByRole('button', { name: 'Add category' }))
+    expect(await screen.findByRole('checkbox', { name: 'Things unique to this test' })).toBeChecked()
+    await user.click(screen.getByRole('button', { name: '← Back to setup' }))
+
+    expect(screen.getByLabelText('Player 1 name')).toHaveValue('Alex')
+    expect(await screen.findByRole('checkbox', { name: 'Things unique to this test' })).toBeChecked()
   })
 
   it('opens Forehead Charades saved sessions and names a group before setup', async () => {

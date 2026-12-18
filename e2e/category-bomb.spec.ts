@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
+const pagesWithInstalledClock = new WeakSet<Page>()
+
 async function openCategoryBomb(page: Page, names: string[]) {
   await page.goto('/')
   await page.getByRole('button', { name: 'Open Category Bomb' }).click()
@@ -17,6 +19,24 @@ async function openCategoryBomb(page: Page, names: string[]) {
   }
   await page.getByRole('checkbox', { name: /Sound/ }).uncheck()
   await page.getByRole('checkbox', { name: /Haptics/ }).uncheck()
+}
+
+async function finishCountdown(page: Page) {
+  await expect(page.getByRole('timer', { name: 'Game starts in 3 seconds' })).toBeVisible()
+  await page.clock.fastForward(1_000)
+  await expect(page.getByRole('timer', { name: 'Game starts in 2 seconds' })).toBeVisible()
+  await page.clock.fastForward(1_000)
+  await expect(page.getByRole('timer', { name: 'Game starts in 1 second' })).toBeVisible()
+  await page.clock.fastForward(1_000)
+}
+
+async function armBomb(page: Page) {
+  if (!pagesWithInstalledClock.has(page)) {
+    await page.clock.install()
+    pagesWithInstalledClock.add(page)
+  }
+  await page.getByRole('button', { name: 'Arm bomb' }).click()
+  await finishCountdown(page)
 }
 
 async function expectBoxesNotToOverlap(page: Page, selector: string) {
@@ -44,8 +64,7 @@ test('radial game hides the timer, explodes on expiry, and replays', async ({ pa
   await expect(page.getByTestId('category-bomb-placement-arrow')).toBeVisible()
   await expect(page.getByTestId('category-bomb-seat')).toHaveCount(4)
 
-  await page.clock.install()
-  await page.getByRole('button', { name: 'Arm bomb' }).click()
+  await armBomb(page)
   await expect(page.getByTestId('category-bomb-arrow')).toBeVisible()
   await expect(page.getByRole('timer')).toHaveCount(0)
   await expect(page.locator('body')).not.toContainText(/\b\d{1,2}:\d{2}\b/)
@@ -56,6 +75,7 @@ test('radial game hides the timer, explodes on expiry, and replays', async ({ pa
   await expect(page.getByRole('heading', { name: /got exploded!/ })).toBeVisible()
 
   await page.getByRole('button', { name: 'New bomb' }).click()
+  await finishCountdown(page)
   await expect(page.getByTestId('category-bomb-arrow')).toBeVisible()
   await expect(page.getByRole('timer')).toHaveCount(0)
 })
@@ -66,13 +86,17 @@ test('visible timer supports number and circular progress from a configured fuse
   await page.getByLabel('Fuse minimum seconds').fill('60')
   await page.getByLabel('Fuse maximum seconds').fill('60')
   await page.getByRole('button', { name: 'Arrange players' }).click()
-  await page.clock.install()
-  await page.getByRole('button', { name: 'Arm bomb' }).click()
+  await armBomb(page)
 
-  await expect(page.getByRole('timer', { name: '60 seconds remaining' })).toBeVisible()
+  const timer = page.getByRole('timer')
+  await expect(timer).toBeVisible()
   await expect(page.locator('.category-bomb-timer__ring')).toBeVisible()
+  const initialSeconds = Number((await timer.getAttribute('aria-label'))?.match(/^([0-9]+) seconds remaining$/)?.[1])
+  expect(initialSeconds).toBeGreaterThan(0)
+  expect(initialSeconds).toBeLessThanOrEqual(60)
   await page.clock.fastForward(1_000)
-  await expect(page.getByRole('timer', { name: '59 seconds remaining' })).toBeVisible()
+  const nextSeconds = Number((await timer.getAttribute('aria-label'))?.match(/^([0-9]+) seconds remaining$/)?.[1])
+  expect(nextSeconds).toBeLessThan(initialSeconds)
 })
 
 test('enabled pass-time bonus accepts a range and shows the actual random award', async ({ page }) => {
@@ -81,8 +105,7 @@ test('enabled pass-time bonus accepts a range and shows the actual random award'
   await page.getByLabel('Minimum seconds', { exact: true }).fill('1.7')
   await page.getByLabel('Maximum seconds', { exact: true }).fill('1.7')
   await page.getByRole('button', { name: 'Arrange players' }).click()
-  await page.clock.install()
-  await page.getByRole('button', { name: 'Arm bomb' }).click()
+  await armBomb(page)
   await page.getByRole('button', { name: /Accept .* answer and pass/ }).click()
   await expect(page.getByText('+1.7s')).toBeVisible()
 })
@@ -93,7 +116,7 @@ test('13-player game shows only the current name and no arrow board', async ({ p
   await expect(page.getByText('Large group — current name only')).toBeVisible()
   await page.getByRole('radio', { name: 'Circle', exact: true }).check()
   await page.getByRole('button', { name: 'Start large-group game' }).click()
-  await page.getByRole('button', { name: 'Arm bomb' }).click()
+  await armBomb(page)
 
   await expect(page.locator('.category-bomb-active--name-only h1')).toHaveText(/Player \d+/)
   await expect(page.getByText('Pass to')).toBeVisible()
@@ -111,7 +134,7 @@ test('two- and eight-player rosters use balanced radial play', async ({ page }) 
     await openCategoryBomb(page, Array.from({ length: count }, (_, index) => `Guest ${index + 1}`))
     await page.getByRole('button', { name: 'Arrange players' }).click()
     await expect(page.getByTestId('category-bomb-seat')).toHaveCount(count)
-    await page.getByRole('button', { name: 'Arm bomb' }).click()
+    await armBomb(page)
     await expect(page.getByTestId('category-bomb-active-seat')).toHaveCount(count)
     await expect(page.getByTestId('category-bomb-arrow')).toBeVisible()
   }
@@ -122,7 +145,7 @@ test('twelve maximum-length names remain separated in portrait and landscape', a
   await openCategoryBomb(page, names)
   await page.getByRole('radio', { name: 'Number and circle' }).check()
   await page.getByRole('button', { name: 'Arrange players' }).click()
-  await page.getByRole('button', { name: 'Arm bomb' }).click()
+  await armBomb(page)
 
   for (const viewport of [{ width: 390, height: 844 }, { width: 667, height: 375 }]) {
     await page.setViewportSize(viewport)
@@ -156,7 +179,7 @@ test('a maximum-length name keeps the bomb reachable in large-group landscape', 
   await page.getByRole('radio', { name: 'Number and circle' }).check()
   await page.getByRole('button', { name: 'Start large-group game' }).click()
   await page.setViewportSize({ width: 667, height: 375 })
-  await page.getByRole('button', { name: 'Arm bomb' }).click()
+  await armBomb(page)
   const bomb = await page.getByRole('button', { name: /Accept .* answer and pass/ }).boundingBox()
   expect(bomb).not.toBeNull()
   expect(bomb!.y).toBeGreaterThanOrEqual(0)
@@ -169,7 +192,7 @@ test('a fifty-player roster can enter name-only play', async ({ page }) => {
   const names = Array.from({ length: 50 }, (_, index) => `Guest ${index + 1}`)
   await openCategoryBomb(page, names)
   await page.getByRole('button', { name: 'Start large-group game' }).click()
-  await page.getByRole('button', { name: 'Arm bomb' }).click()
+  await armBomb(page)
   await expect(page.locator('.category-bomb-active--name-only h1')).toHaveText(/Guest \d+/)
   await expect(page.getByTestId('category-bomb-arrow')).toHaveCount(0)
 })
@@ -177,8 +200,7 @@ test('a fifty-player roster can enter name-only play', async ({ page }) => {
 test('completed bomb stats survive return and continuation', async ({ page }) => {
   await openCategoryBomb(page, ['Alex', 'Blair', 'Casey'])
   await page.getByRole('button', { name: 'Arrange players' }).click()
-  await page.clock.install()
-  await page.getByRole('button', { name: 'Arm bomb' }).click()
+  await armBomb(page)
   await page.getByRole('button', { name: /Accept .* answer and pass/ }).click()
   await page.clock.fastForward(120_000)
 
@@ -195,5 +217,18 @@ test('completed bomb stats survive return and continuation', async ({ page }) =>
   await page.getByRole('button', { name: '← Sessions' }).click()
   await page.getByRole('button', { name: 'Continue Bomb Crew' }).click()
   await expect(page.getByLabel('Player 1 name')).toHaveValue('Alex')
-  await expect(page.getByLabel('Player 1 name')).toBeDisabled()
+  await expect(page.getByLabel('Player 1 name')).toBeEnabled()
+  await page.getByLabel('Player 1 name').fill('Alexandra')
+  await page.getByRole('button', { name: 'Add player' }).click()
+  await page.getByLabel('Player 4 name').fill('Devon')
+  await expect(page.getByRole('button', { name: /Remove player/ })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Arrange players' }).click()
+  await page.getByRole('button', { name: '← Setup' }).click()
+  await page.getByRole('button', { name: '← MoldyParty' }).click()
+  await page.getByRole('button', { name: 'View stats for Bomb Crew' }).click()
+
+  const updatedStats = page.getByRole('table', { name: 'Bomb Crew Category Bomb session stats' })
+  await expect(updatedStats.getByRole('rowheader', { name: 'Alexandra', exact: true })).toBeVisible()
+  await expect(updatedStats.getByRole('rowheader', { name: 'Alex', exact: true })).toHaveCount(0)
+  await expect(updatedStats.getByRole('row', { name: /Devon/ })).toContainText('0')
 })

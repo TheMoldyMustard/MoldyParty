@@ -17,6 +17,7 @@ export interface CategoryBombRoundStatsDelta {
   timerExplosions: number
   foulExplosions: number
   categoryId: string
+  categoryLabel: string
 }
 
 export function emptyCategoryBombPlayerStats(): CategoryBombPlayerStats {
@@ -56,5 +57,6 @@ export function calculateCategoryBombRoundStats(round: CategoryBombRound): Categ
     timerExplosions: round.explosionReason === 'timer' ? 1 : 0,
     foulExplosions: round.explosionReason === 'foul' ? 1 : 0,
     categoryId: round.categoryId,
+    categoryLabel: round.categoryLabel,
   }
 }
