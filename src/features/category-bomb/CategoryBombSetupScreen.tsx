@@ -1,8 +1,22 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { deriveCategoryBombDisplayMode, validateCategoryBombSettings, type CategoryBombTimerDisplay, type CategoryBombTurnPolicy } from '../../domain/categoryBomb'
+import { builtInCategoryBombCategories, type CategoryBombCategory, type CategoryBombPrompt } from '../../domain/categoryBombCategories'
 import { categoryBombStore, DEFAULT_CATEGORY_BOMB_PASS_TIME_BONUS } from '../../store/categoryBombStore'
 import { appStore } from '../../store/appStore'
 import { usePreferencesStore } from '../../store/preferencesStore'
+import { categoryBombCategoryRepository, type CategoryBombCategoryRepository } from './categoryBombCategoryDb'
+
+export interface CategoryBombSetupDraft {
+  playerNames: string[]
+  turnPolicy: CategoryBombTurnPolicy
+  passTimeBonusEnabled: boolean
+  passTimeBonusMinSeconds: number
+  passTimeBonusMaxSeconds: number
+  timerDisplay: CategoryBombTimerDisplay
+  fuseMinSeconds: number
+  fuseMaxSeconds: number
+  categoryPool: CategoryBombPrompt[]
+}
 
 interface CategoryBombSetupScreenProps {
   onBack: () => void
@@ -14,7 +28,10 @@ interface CategoryBombSetupScreenProps {
   initialTimerDisplay?: CategoryBombTimerDisplay
   initialFuseMinSeconds?: number
   initialFuseMaxSeconds?: number
-  rosterLocked?: boolean
+  initialCategoryPool?: CategoryBombPrompt[]
+  playerRemovalLocked?: boolean
+  categoryRepository?: CategoryBombCategoryRepository
+  onManageCategories?: (draft: CategoryBombSetupDraft) => void
 }
 
 export default function CategoryBombSetupScreen({
@@ -27,7 +44,10 @@ export default function CategoryBombSetupScreen({
   initialTimerDisplay = 'hidden',
   initialFuseMinSeconds = 60,
   initialFuseMaxSeconds = 120,
-  rosterLocked = false,
+  initialCategoryPool,
+  playerRemovalLocked = false,
+  categoryRepository = categoryBombCategoryRepository,
+  onManageCategories,
 }: CategoryBombSetupScreenProps) {
   const [names, setNames] = useState(initialPlayerNames)
   const [turnPolicy, setTurnPolicy] = useState<CategoryBombTurnPolicy>(initialTurnPolicy)
@@ -38,11 +58,52 @@ export default function CategoryBombSetupScreen({
   const [fuseMinSeconds, setFuseMinSeconds] = useState(String(initialFuseMinSeconds))
   const [fuseMaxSeconds, setFuseMaxSeconds] = useState(String(initialFuseMaxSeconds))
   const [errors, setErrors] = useState<string[]>([])
+  const initialCategoryPoolRef = useRef(initialCategoryPool)
+  const enabledCategoryIdsRef = useRef(new Set(initialCategoryPool?.map((category) => category.id) ?? builtInCategoryBombCategories.map((category) => category.id)))
+  const [categories, setCategories] = useState<CategoryBombCategory[]>(() => {
+    if (!initialCategoryPool || initialCategoryPool.length === 0) return builtInCategoryBombCategories
+    return initialCategoryPool.map((category) => ({ ...category, source: 'custom', enabled: true }))
+  })
   const soundEnabled = usePreferencesStore((state) => state.soundEnabled)
   const hapticsEnabled = usePreferencesStore((state) => state.hapticsEnabled)
   const setSoundEnabled = usePreferencesStore((state) => state.setSoundEnabled)
   const setHapticsEnabled = usePreferencesStore((state) => state.setHapticsEnabled)
   const displayMode = deriveCategoryBombDisplayMode(names.length)
+
+  useEffect(() => {
+    let active = true
+    void categoryRepository.list().then((saved) => {
+      if (!active) return
+      const initial = initialCategoryPoolRef.current
+      const savedIds = new Set(saved.map((category) => category.id))
+      const missing = (initial ?? []).filter((category) => !savedIds.has(category.id)).map((category) => ({
+        ...category,
+        source: 'custom' as const,
+        enabled: true,
+      }))
+      const selectedIds = initial ? new Set(initial.map((category) => category.id)) : null
+      const next = [...saved, ...missing].map((category) => selectedIds ? { ...category, enabled: selectedIds.has(category.id) } : category)
+      enabledCategoryIdsRef.current = new Set(next.filter((category) => category.enabled).map((category) => category.id))
+      setCategories(next)
+    }).catch(() => {
+      if (!active) return
+      const initial = initialCategoryPoolRef.current
+      const next = initial?.map((category) => ({ ...category, source: 'custom' as const, enabled: true })) ?? builtInCategoryBombCategories
+      enabledCategoryIdsRef.current = new Set(next.filter((category) => category.enabled).map((category) => category.id))
+      setCategories(next)
+    })
+    return () => { active = false }
+  }, [categoryRepository])
+
+  function toggleCategory(category: CategoryBombCategory) {
+    const enabled = !category.enabled
+    if (enabled) enabledCategoryIdsRef.current.add(category.id)
+    else enabledCategoryIdsRef.current.delete(category.id)
+    setCategories((current) => current.map((candidate) => candidate.id === category.id ? { ...candidate, enabled } : candidate))
+    void categoryRepository.setEnabled(category.id, enabled).catch((error) => {
+      setErrors([error instanceof Error ? error.message : 'The category preference could not be saved.'])
+    })
+  }
 
   function start() {
     const enteredMinMs = passTimeBonusMinSeconds.trim() === '' ? Number.NaN : Number(passTimeBonusMinSeconds) * 1_000
@@ -68,7 +129,11 @@ export default function CategoryBombSetupScreen({
       fuseMaxSeconds: enteredFuseMaxSeconds,
       players: names.map((name, index) => ({ id: `category-player-${index + 1}`, name, seat: null })),
     }
-    const nextErrors = validateCategoryBombSettings(settings)
+    const categoryPool = categories.filter((category) => enabledCategoryIdsRef.current.has(category.id)).map(({ id, label }) => ({ id, label }))
+    const nextErrors = [
+      ...validateCategoryBombSettings(settings),
+      ...(categoryPool.length === 0 ? ['Choose at least one category.'] : []),
+    ]
     setErrors(nextErrors)
     if (nextErrors.length > 0) return
     categoryBombStore.getState().startSetup(names, turnPolicy, {
@@ -79,7 +144,7 @@ export default function CategoryBombSetupScreen({
       display: timerDisplay,
       minSeconds: enteredFuseMinSeconds,
       maxSeconds: enteredFuseMaxSeconds,
-    })
+    }, categoryPool)
     appStore.getState().setActiveGame('category-bomb')
   }
 
@@ -87,25 +152,55 @@ export default function CategoryBombSetupScreen({
     <nav className="topbar"><button className="text-button" type="button" onClick={onBack}>← MoldyParty</button><span>New game</span></nav>
     <header className="screen-heading"><span className="eyebrow">Think fast. Pass faster.</span><h1>Category Bomb</h1><p>Name something that fits, tap the bomb, and pass the phone before it explodes.</p></header>
 
-    <section className="setup-section" data-surface="setup-card" data-state={rosterLocked ? 'locked' : 'editable'} aria-labelledby="category-bomb-players">
+    <section className="setup-section" data-surface="setup-card" data-state={playerRemovalLocked ? 'add-rename' : 'editable'} aria-labelledby="category-bomb-players">
       <div className="section-heading"><div><span className="step-number">01</span><h2 id="category-bomb-players">Who’s playing?</h2></div><span className="muted">2 minimum · 24 characters</span></div>
-      {rosterLocked && <p className="muted">The roster is locked for this saved session. You can still change the rules for the next bomb.</p>}
+      {playerRemovalLocked && <p className="muted">Names can be edited and new players can be added. Removing players is disabled to preserve session statistics.</p>}
       <div className="player-list category-bomb-player-list">
         {names.map((name, index) => <div className="player-input" key={index}>
           <span className="player-number" aria-hidden="true">{index + 1}</span>
           <label className="sr-only" htmlFor={`category-player-${index}`}>Player {index + 1} name</label>
-          <input id={`category-player-${index}`} value={name} placeholder={`Player ${index + 1}`} autoComplete="off" disabled={rosterLocked} onChange={(event) => {
+          <input id={`category-player-${index}`} value={name} placeholder={`Player ${index + 1}`} autoComplete="off" onChange={(event) => {
             const nextName = [...event.target.value].slice(0, 24).join('')
             setNames((current) => current.map((item, itemIndex) => itemIndex === index ? nextName : item))
           }} />
-          {!rosterLocked && names.length > 2 && <button className="icon-button" type="button" aria-label={`Remove player ${index + 1}`} onClick={() => setNames((current) => current.filter((_, itemIndex) => itemIndex !== index))}>×</button>}
+          {!playerRemovalLocked && names.length > 2 && <button className="icon-button" type="button" aria-label={`Remove player ${index + 1}`} onClick={() => setNames((current) => current.filter((_, itemIndex) => itemIndex !== index))}>×</button>}
         </div>)}
       </div>
-      {!rosterLocked && <button className="button button--secondary button--wide" type="button" aria-label="Add player" onClick={() => setNames((current) => [...current, ''])}>＋ Add player</button>}
+      <button className="button button--secondary button--wide" type="button" aria-label="Add player" onClick={() => setNames((current) => [...current, ''])}>＋ Add player</button>
+    </section>
+
+    <section className="setup-section category-bomb-category-picker" data-surface="setup-card" aria-labelledby="category-bomb-categories">
+      <div className="section-heading"><div><span className="step-number">02</span><h2 id="category-bomb-categories">Choose categories</h2></div>{onManageCategories && <button className="text-button" type="button" onClick={() => onManageCategories({
+        playerNames: names,
+        turnPolicy,
+        passTimeBonusEnabled,
+        passTimeBonusMinSeconds: Number(passTimeBonusMinSeconds),
+        passTimeBonusMaxSeconds: Number(passTimeBonusMaxSeconds),
+        timerDisplay,
+        fuseMinSeconds: Number(fuseMinSeconds),
+        fuseMaxSeconds: Number(fuseMaxSeconds),
+        categoryPool: categories.filter((category) => enabledCategoryIdsRef.current.has(category.id)).map(({ id, label }) => ({ id, label })),
+      })}>Manage category library</button>}</div>
+      <p className="muted">Each new bomb randomly picks from the enabled categories.</p>
+      <div className="category-bomb-category-grid">
+        {categories.map((category) => <label className="category-bomb-category-option" data-selected={category.enabled} key={category.id}>
+          <input aria-label={category.label} type="checkbox" checked={category.enabled} onChange={() => toggleCategory(category)} />
+          <span><strong>{category.label}</strong><small>{category.source === 'custom' ? 'Custom' : 'Built in'}</small></span>
+        </label>)}
+      </div>
+      <div className="category-bomb-category-actions"><button className="text-button" type="button" onClick={() => {
+        enabledCategoryIdsRef.current = new Set(categories.map((category) => category.id))
+        setCategories((current) => current.map((category) => ({ ...category, enabled: true })))
+        categories.forEach((category) => { void categoryRepository.setEnabled(category.id, true) })
+      }}>Select all</button><button className="text-button" type="button" onClick={() => {
+        enabledCategoryIdsRef.current = new Set()
+        setCategories((current) => current.map((category) => ({ ...category, enabled: false })))
+        categories.forEach((category) => { void categoryRepository.setEnabled(category.id, false) })
+      }}>Clear</button><span className="muted">{categories.filter((category) => category.enabled).length} enabled</span></div>
     </section>
 
     <section className="setup-section" data-surface="setup-card" aria-labelledby="category-bomb-layout">
-      <div className="section-heading"><div><span className="step-number">02</span><h2 id="category-bomb-layout">Screen layout</h2></div></div>
+      <div className="section-heading"><div><span className="step-number">03</span><h2 id="category-bomb-layout">Screen layout</h2></div></div>
       <div className={`category-bomb-mode-notice category-bomb-mode-notice--${displayMode}`} role="status" aria-label="Screen layout mode" data-surface="mode-notice" data-state={displayMode} aria-live="polite">
         <strong>{displayMode === 'radial' ? 'Radial board' : 'Large group — current name only'}</strong>
         <p>{displayMode === 'radial' ? 'Arrange names around the phone so the arrow points toward each person.' : 'For 13+ players, the arrow and seating board are hidden. Pass the phone to the large name shown.'}</p>
@@ -113,7 +208,7 @@ export default function CategoryBombSetupScreen({
     </section>
 
     <section className="setup-section" data-surface="setup-card" aria-labelledby="category-bomb-rules">
-      <div className="section-heading"><div><span className="step-number">03</span><h2 id="category-bomb-rules">Turn rules</h2></div></div>
+      <div className="section-heading"><div><span className="step-number">04</span><h2 id="category-bomb-rules">Turn rules</h2></div></div>
       <fieldset className="rule-group" data-surface="rule-card"><legend>Picking players</legend>
         <label className="switch-row" data-selected={turnPolicy === 'fair-cycle'}><span><strong>Fair cycle</strong><small>Everyone plays once before the list reshuffles</small></span><input type="radio" name="category-turn-policy" checked={turnPolicy === 'fair-cycle'} onChange={() => setTurnPolicy('fair-cycle')} /></label>
         <label className="switch-row" data-selected={turnPolicy === 'chaos'}><span><strong>Chaos</strong><small>Anyone except the current player may be next</small></span><input type="radio" name="category-turn-policy" checked={turnPolicy === 'chaos'} onChange={() => setTurnPolicy('chaos')} /></label>

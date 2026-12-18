@@ -47,6 +47,89 @@ describe('Category Bomb store', () => {
     expect(store.getState().round).toBeNull()
   })
 
+  it('snapshots the enabled category pool and uses only that pool for replay', () => {
+    const store = createCategoryBombStore('category-bomb-custom-pool', () => 0, localStorage, () => 1_000)
+    const categoryPool = [
+      { id: 'family-sayings', label: 'Things relatives say' },
+      { id: 'party-food', label: 'Foods served at a party' },
+    ]
+
+    store.getState().startSetup(names(3), 'fair-cycle', undefined, undefined, categoryPool)
+
+    const session = store.getState().sessionsById[store.getState().activeSessionId!]
+    expect(session.setup.categoryPool).toEqual(categoryPool)
+    expect(store.getState().round).toMatchObject({ categoryId: 'family-sayings', categoryLabel: 'Things relatives say' })
+
+    store.getState().arm(1_000)
+    store.getState().callFoul(store.getState().round!.actionToken, 1_100)
+    store.getState().replay(2_000)
+    expect(store.getState().round).toMatchObject({ categoryId: 'party-food', categoryLabel: 'Foods served at a party' })
+  })
+
+  it('keeps a readable custom category label in session statistics', () => {
+    const store = createCategoryBombStore('category-bomb-custom-stats', () => 0, localStorage, () => 1_000)
+    store.getState().startSetup(names(3), 'fair-cycle', undefined, undefined, [
+      { id: 'custom-opaque-123', label: 'Things grandparents say' },
+    ])
+    store.getState().arm(1_000)
+    store.getState().callFoul(store.getState().round!.actionToken, 1_100)
+
+    const session = store.getState().sessionsById[store.getState().activeSessionId!]
+    expect(session.categoryStatsById['custom-opaque-123']).toEqual({
+      label: 'Things grandparents say',
+      bombsPlayed: 1,
+      explosions: 1,
+    })
+  })
+
+  it('preserves existing player statistics when renaming players and adding new ones', () => {
+    const store = createCategoryBombStore('category-bomb-roster-edit', () => 0, localStorage, () => 1_000, undefined, () => 'editable-session')
+    store.getState().createSession('Changing Crew')
+    store.getState().startSetup(['Alex', 'Blair'], 'fair-cycle')
+    const originalPlayers = store.getState().sessionsById['editable-session'].players
+    store.getState().arm(1_000)
+    const explodedPlayerId = store.getState().round!.currentPlayerId!
+    store.getState().callFoul(store.getState().round!.actionToken, 1_100)
+    store.getState().editSetup()
+
+    store.getState().startSetup(['Alexandra', 'Blair', 'Casey'], 'fair-cycle')
+
+    const session = store.getState().sessionsById['editable-session']
+    expect(session.players).toEqual([
+      { id: originalPlayers[0].id, name: 'Alexandra' },
+      { id: originalPlayers[1].id, name: 'Blair' },
+      { id: 'category-player-3', name: 'Casey' },
+    ])
+    expect(session.statsByPlayerId[explodedPlayerId]).toMatchObject({ bombsPlayed: 1, explosions: 1 })
+    const safePlayerId = originalPlayers.find(({ id }) => id !== explodedPlayerId)!.id
+    expect(session.statsByPlayerId[safePlayerId]).toMatchObject({ bombsPlayed: 1, explosions: 0 })
+    expect(session.statsByPlayerId['category-player-3']).toEqual({
+      bombsPlayed: 0,
+      successfulAnswers: 0,
+      explosions: 0,
+      timerExplosions: 0,
+      foulExplosions: 0,
+      bestBomb: 0,
+    })
+    expect(store.getState().round?.settings.players.map(({ id, name }) => ({ id, name }))).toEqual(session.players)
+  })
+
+  it('restores legacy sessions with the built-in category pool', async () => {
+    const storageName = 'category-bomb-category-pool-migration'
+    const source = createCategoryBombStore(storageName, () => 0, localStorage, () => 1_000, undefined, () => 'legacy-session')
+    source.getState().createSession('Legacy Crew')
+    source.getState().startSetup(names(3), 'fair-cycle')
+    source.getState().abortRound()
+    const saved = JSON.parse(localStorage.getItem(storageName)!)
+    delete saved.state.sessionsById['legacy-session'].setup.categoryPool
+    localStorage.setItem(storageName, JSON.stringify(saved))
+
+    const restored = createCategoryBombStore(storageName, () => 0, localStorage, () => 1_000)
+    await restored.persist.rehydrate()
+
+    expect(restored.getState().sessionsById['legacy-session'].setup.categoryPool).toContainEqual({ id: 'kitchen-things', label: 'Things in a kitchen' })
+  })
+
   it('defaults the pass-time bonus off and retains an explicitly enabled range', () => {
     const store = createCategoryBombStore('category-bomb-bonus-settings', () => 0, localStorage, () => 1_000)
     store.getState().startSetup(names(3), 'fair-cycle')

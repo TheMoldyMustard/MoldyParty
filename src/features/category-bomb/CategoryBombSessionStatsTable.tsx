@@ -29,7 +29,7 @@ export default function CategoryBombSessionStatsTable({ session }: CategoryBombS
     {Object.keys(session.categoryStatsById).length > 0 && <div className="stats-table-wrap" data-surface="score-table"><table className="stats-table" aria-label={`${session.name} Category Bomb category history`}>
       <caption>Category history</caption>
       <thead><tr><th>Category</th><th>Bombs</th><th>Explosions</th></tr></thead>
-      <tbody>{Object.entries(session.categoryStatsById).sort(([first], [second]) => first.localeCompare(second)).map(([categoryId, stats]) => <tr key={categoryId}><th scope="row">{categoryId.replaceAll('-', ' ')}</th><td>{stats.bombsPlayed}</td><td>{stats.explosions}</td></tr>)}</tbody>
+      <tbody>{Object.entries(session.categoryStatsById).sort(([, first], [, second]) => first.label.localeCompare(second.label)).map(([categoryId, stats]) => <tr key={categoryId}><th scope="row">{stats.label}</th><td>{stats.bombsPlayed}</td><td>{stats.explosions}</td></tr>)}</tbody>
     </table></div>}
   </>
 }

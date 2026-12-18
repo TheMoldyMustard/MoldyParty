@@ -5,6 +5,7 @@ import CategoryBombSetupScreen from './CategoryBombSetupScreen'
 import CategoryBombPlacementScreen from './CategoryBombPlacementScreen'
 import CategoryBombReadyScreen from './CategoryBombReadyScreen'
 import { categoryBombStore } from '../../store/categoryBombStore'
+import type { CategoryBombCategoryRepository } from './categoryBombCategoryDb'
 
 function names(count: number): string[] {
   return Array.from({ length: count }, (_, index) => `Player ${index + 1}`)
@@ -38,15 +39,19 @@ describe('Category Bomb setup and pre-round screens', () => {
     expect(categoryBombStore.getState().round).toMatchObject({ phase: 'PLACEMENT', displayMode: 'radial' })
   })
 
-  it('locks the saved-session roster while still allowing rule changes', async () => {
+  it('allows saved-session names and additions while preventing player removal', async () => {
     const user = userEvent.setup()
-    render(<CategoryBombSetupScreen onBack={() => undefined} initialPlayerNames={names(3)} rosterLocked />)
+    render(<CategoryBombSetupScreen onBack={() => undefined} initialPlayerNames={names(3)} playerRemovalLocked />)
 
-    expect(screen.getByText(/roster is locked for this saved session/i)).toBeInTheDocument()
-    expect(screen.getByRole('region', { name: 'Who’s playing?' })).toHaveAttribute('data-state', 'locked')
+    expect(screen.getByText(/names can be edited and new players can be added/i)).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Who’s playing?' })).toHaveAttribute('data-state', 'add-rename')
     expect(screen.getAllByRole('textbox')).toHaveLength(3)
-    screen.getAllByRole('textbox').forEach((input) => expect(input).toBeDisabled())
-    expect(screen.queryByRole('button', { name: 'Add player' })).not.toBeInTheDocument()
+    screen.getAllByRole('textbox').forEach((input) => expect(input).toBeEnabled())
+    await user.clear(screen.getByLabelText('Player 1 name'))
+    await user.type(screen.getByLabelText('Player 1 name'), 'Alexandra')
+    await user.click(screen.getByRole('button', { name: 'Add player' }))
+    expect(screen.getByLabelText('Player 1 name')).toHaveValue('Alexandra')
+    expect(screen.getAllByRole('textbox')).toHaveLength(4)
     expect(screen.queryByRole('button', { name: /Remove player/i })).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('radio', { name: /Chaos/i }))
@@ -126,6 +131,50 @@ describe('Category Bomb setup and pre-round screens', () => {
       fuseMinSeconds: 75,
       fuseMaxSeconds: 90,
     })
+  })
+
+  it('persists category toggles and starts with only the enabled category snapshot', async () => {
+    const user = userEvent.setup()
+    const repository: CategoryBombCategoryRepository = {
+      list: vi.fn().mockResolvedValue([
+        { id: 'kitchen-things', label: 'Things in a kitchen', source: 'builtIn', enabled: true },
+        { id: 'party', label: 'Foods served at a party', source: 'custom', enabled: true },
+      ]),
+      put: vi.fn().mockResolvedValue(undefined),
+      setEnabled: vi.fn().mockResolvedValue(undefined),
+      rename: vi.fn().mockResolvedValue(undefined),
+      delete: vi.fn().mockResolvedValue(undefined),
+    }
+    render(<CategoryBombSetupScreen onBack={() => undefined} initialPlayerNames={names(3)} categoryRepository={repository} />)
+
+    const kitchen = await screen.findByRole('checkbox', { name: 'Things in a kitchen' })
+    const party = screen.getByRole('checkbox', { name: 'Foods served at a party' })
+    expect(kitchen).toBeChecked()
+    expect(party).toBeChecked()
+    await user.click(kitchen)
+    expect(kitchen).not.toBeChecked()
+    await user.click(screen.getByRole('button', { name: 'Arrange players' }))
+
+    expect(categoryBombStore.getState().sessionsById[categoryBombStore.getState().activeSessionId!].setup.categoryPool).toEqual([
+      { id: 'party', label: 'Foods served at a party' },
+    ])
+  })
+
+  it('requires at least one enabled category', async () => {
+    const user = userEvent.setup()
+    const repository: CategoryBombCategoryRepository = {
+      list: vi.fn().mockResolvedValue([{ id: 'kitchen-things', label: 'Things in a kitchen', source: 'builtIn', enabled: false }]),
+      put: vi.fn().mockResolvedValue(undefined),
+      setEnabled: vi.fn().mockResolvedValue(undefined),
+      rename: vi.fn().mockResolvedValue(undefined),
+      delete: vi.fn().mockResolvedValue(undefined),
+    }
+    render(<CategoryBombSetupScreen onBack={() => undefined} initialPlayerNames={names(3)} categoryRepository={repository} />)
+    await screen.findByRole('checkbox', { name: 'Things in a kitchen' })
+    await user.click(screen.getByRole('button', { name: 'Arrange players' }))
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Choose at least one category.')
+    expect(categoryBombStore.getState().round).toBeNull()
   })
 
   it('blocks invalid fuse ranges with an actionable error', async () => {

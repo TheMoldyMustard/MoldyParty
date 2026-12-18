@@ -52,6 +52,66 @@ describe('Category Bomb flow', () => {
     expect(onExit).toHaveBeenCalledOnce()
   })
 
+  it('keeps the category visible through a sounded three-second countdown before arming', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(1_000)
+    categoryBombStore.getState().startSetup(names(3), 'fair-cycle')
+    const category = categoryBombStore.getState().round!.categoryLabel
+    const playCountdown = vi.fn<(second: number) => void>()
+    const devices: CategoryBombDeviceController = {
+      start: vi.fn(async () => undefined),
+      playCountdown,
+      playAccept: vi.fn(),
+      playExplosion: vi.fn(),
+      stop: vi.fn(async () => undefined),
+    }
+    render(<CategoryBombGame onExit={() => undefined} onSetup={() => undefined} deviceController={devices} />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Arm bomb' }))
+    await act(async () => undefined)
+
+    expect(screen.getByRole('heading', { name: category })).toBeInTheDocument()
+    expect(screen.getByRole('timer', { name: 'Game starts in 3 seconds' })).toHaveTextContent('3')
+    expect(categoryBombStore.getState().round).toMatchObject({ phase: 'PLACEMENT', deadlineMs: null })
+    expect(playCountdown).toHaveBeenCalledWith(3)
+
+    act(() => vi.advanceTimersByTime(1_000))
+    expect(screen.getByRole('timer', { name: 'Game starts in 2 seconds' })).toHaveTextContent('2')
+    expect(playCountdown).toHaveBeenLastCalledWith(2)
+
+    act(() => vi.advanceTimersByTime(1_000))
+    expect(screen.getByRole('timer', { name: 'Game starts in 1 second' })).toHaveTextContent('1')
+    act(() => vi.advanceTimersByTime(1_000))
+    expect(categoryBombStore.getState().round).toMatchObject({ phase: 'ACTIVE' })
+    expect(categoryBombStore.getState().round?.startedAtMs).not.toBeNull()
+    expect(playCountdown).toHaveBeenLastCalledWith(1)
+  })
+
+  it('counts down again before a new bomb starts', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(1_000)
+    start(3)
+    categoryBombStore.getState().callFoul(categoryBombStore.getState().round!.actionToken, 1_100)
+    const devices: CategoryBombDeviceController = {
+      start: vi.fn(async () => undefined),
+      playCountdown: vi.fn(),
+      playAccept: vi.fn(),
+      playExplosion: vi.fn(),
+      stop: vi.fn(async () => undefined),
+    }
+    render(<CategoryBombGame onExit={() => undefined} onSetup={() => undefined} deviceController={devices} />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'New bomb' }))
+    await act(async () => undefined)
+
+    expect(screen.getByRole('timer', { name: 'Game starts in 3 seconds' })).toBeInTheDocument()
+    expect(categoryBombStore.getState().round?.phase).not.toBe('ACTIVE')
+    act(() => vi.advanceTimersByTime(1_000))
+    act(() => vi.advanceTimersByTime(1_000))
+    act(() => vi.advanceTimersByTime(1_000))
+    expect(categoryBombStore.getState().round?.phase).toBe('ACTIVE')
+  })
+
   it('renders radial players and passes without an award when the bonus is disabled', async () => {
     start(4)
     const deadline = categoryBombStore.getState().round!.deadlineMs
@@ -159,7 +219,7 @@ describe('Category Bomb flow', () => {
     expect(categoryBombStore.getState().round?.phase).toBe('ACTIVE')
   })
 
-  it('reconciles timer expiry and replays with the same roster', () => {
+  it('reconciles timer expiry and replays with the same roster', async () => {
     vi.useFakeTimers()
     vi.setSystemTime(10_000)
     start(3)
@@ -170,6 +230,10 @@ describe('Category Bomb flow', () => {
     expect(screen.getByRole('main')).toHaveAttribute('data-surface', 'result-sheet')
     expect(screen.getByRole('main')).toHaveAttribute('data-outcome', 'timer')
     fireEvent.click(screen.getByRole('button', { name: 'New bomb' }))
+    await act(async () => undefined)
+    act(() => vi.advanceTimersByTime(1_000))
+    act(() => vi.advanceTimersByTime(1_000))
+    act(() => vi.advanceTimersByTime(1_000))
     expect(categoryBombStore.getState().round).toMatchObject({ phase: 'ACTIVE' })
     expect(categoryBombStore.getState().round?.settings.players).toHaveLength(3)
   })
@@ -198,11 +262,12 @@ describe('Category Bomb flow', () => {
     expect(onExit).toHaveBeenCalledOnce()
   })
 
-  it('restarts devices and announces each re-armed explosion', () => {
+  it('restarts devices and announces each re-armed explosion', async () => {
     vi.useFakeTimers()
     start(3)
     const devices: CategoryBombDeviceController = {
       start: vi.fn(async () => undefined),
+      playCountdown: vi.fn(),
       playAccept: vi.fn(),
       playExplosion: vi.fn(),
       stop: vi.fn(async () => undefined),
@@ -216,10 +281,15 @@ describe('Category Bomb flow', () => {
     explode()
     expect(devices.playExplosion).toHaveBeenCalledTimes(1)
     fireEvent.click(screen.getByRole('button', { name: 'New bomb' }))
+    await act(async () => undefined)
+    act(() => vi.advanceTimersByTime(1_000))
+    act(() => vi.advanceTimersByTime(1_000))
+    act(() => vi.advanceTimersByTime(1_000))
     explode()
     expect(devices.playExplosion).toHaveBeenCalledTimes(2)
     fireEvent.click(screen.getByRole('button', { name: 'New bomb' }))
-    expect(categoryBombStore.getState().round?.phase).toBe('ACTIVE')
+    await act(async () => undefined)
+    expect(categoryBombStore.getState().round?.phase).not.toBe('ACTIVE')
     expect(devices.start).toHaveBeenCalled()
   })
 

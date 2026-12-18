@@ -43,9 +43,11 @@ export interface CategoryBombSessionSetup {
   timerDisplay: CategoryBombTimerDisplay
   fuseMinSeconds: number
   fuseMaxSeconds: number
+  categoryPool: CategoryBombPrompt[]
 }
 
 export interface CategoryBombCategoryStats {
+  label: string
   bombsPlayed: number
   explosions: number
 }
@@ -90,7 +92,7 @@ export interface CategoryBombStoreState {
   deleteSession: (sessionId: string) => void
   abortRound: () => void
   editSetup: () => void
-  startSetup: (playerNames: string[], turnPolicy: CategoryBombTurnPolicy, passTimeBonus?: CategoryBombPassTimeBonusDraft, timer?: CategoryBombTimerSettingsDraft) => void
+  startSetup: (playerNames: string[], turnPolicy: CategoryBombTurnPolicy, passTimeBonus?: CategoryBombPassTimeBonusDraft, timer?: CategoryBombTimerSettingsDraft, categoryPool?: CategoryBombPrompt[]) => void
   swapSeats: (firstPlayerId: string, secondPlayerId: string) => void
   arm: (now?: number) => void
   acceptAnswer: (actionToken: number, now?: number) => void
@@ -108,6 +110,19 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function isNonNegativeInteger(value: unknown): value is number {
   return Number.isInteger(value) && Number(value) >= 0
+}
+
+function normalizeCategoryPool(value: unknown, fallback: CategoryBombPrompt[] = categoryBombPrompts): CategoryBombPrompt[] {
+  if (!Array.isArray(value) || value.length === 0) return fallback.map((prompt) => ({ ...prompt }))
+  const prompts = value.flatMap((candidate) => isRecord(candidate)
+    && typeof candidate.id === 'string' && candidate.id.trim()
+    && typeof candidate.label === 'string' && candidate.label.trim()
+    ? [{ id: candidate.id.trim(), label: candidate.label.trim() }]
+    : [])
+  if (prompts.length !== value.length || new Set(prompts.map((prompt) => prompt.id)).size !== prompts.length) {
+    return fallback.map((prompt) => ({ ...prompt }))
+  }
+  return prompts
 }
 
 const categoryBombSeats = new Set([
@@ -247,12 +262,20 @@ function normalizeSession(id: string, value: unknown): CategoryBombSessionRecord
     timerDisplay: ('timerDisplay' in value.setup ? value.setup.timerDisplay : 'hidden') as CategoryBombTimerDisplay,
     fuseMinSeconds: Number('fuseMinSeconds' in value.setup ? value.setup.fuseMinSeconds : legacyTimerSettings(players.length).fuseMinSeconds),
     fuseMaxSeconds: Number('fuseMaxSeconds' in value.setup ? value.setup.fuseMaxSeconds : legacyTimerSettings(players.length).fuseMaxSeconds),
+    categoryPool: normalizeCategoryPool(value.setup.categoryPool),
   }
   if (validateCategoryBombSettings({ ...setup, players: players.map((player) => ({ ...player, seat: null })) }).length > 0) return null
+  const categoryStatsById = Object.fromEntries(Object.entries(value.categoryStatsById).map(([categoryId, stats]) => {
+    const record = stats as Record<string, unknown>
+    const label = typeof record.label === 'string' && record.label.trim()
+      ? record.label.trim()
+      : setup.categoryPool.find((category) => category.id === categoryId)?.label ?? categoryId.replaceAll('-', ' ')
+    return [categoryId, { label, bombsPlayed: Number(record.bombsPlayed), explosions: Number(record.explosions) }]
+  }))
   const currentCandidate = value.currentRound === null ? null : migrateLegacyRound(value.currentRound)
   let currentRound = currentCandidate === null ? null : isRecoverableRound(currentCandidate) ? currentCandidate : null
   if (currentRound && !roundMatchesRoster(currentRound, players)) currentRound = null
-  return { ...value, id, name: value.name.trim(), players, setup, currentRound } as CategoryBombSessionRecord
+  return { ...value, id, name: value.name.trim(), players, setup, categoryStatsById, currentRound } as CategoryBombSessionRecord
 }
 
 function jsonStorage(storage: StateStorage) {
@@ -289,7 +312,7 @@ function withCurrentRound(state: CategoryBombStoreState, round: CategoryBombRoun
     player.id,
     addPlayerStats(session.statsByPlayerId[player.id] ?? emptyCategoryBombPlayerStats(), delta.playerDeltas[player.id]),
   ]))
-  const category = session.categoryStatsById[delta.categoryId] ?? { bombsPlayed: 0, explosions: 0 }
+  const category = session.categoryStatsById[delta.categoryId] ?? { label: delta.categoryLabel, bombsPlayed: 0, explosions: 0 }
   return {
     round: completedRound,
     sessionsById: {
@@ -305,7 +328,7 @@ function withCurrentRound(state: CategoryBombStoreState, round: CategoryBombRoun
         statsByPlayerId,
         categoryStatsById: {
           ...session.categoryStatsById,
-          [delta.categoryId]: { bombsPlayed: category.bombsPlayed + 1, explosions: category.explosions + 1 },
+          [delta.categoryId]: { label: category.label, bombsPlayed: category.bombsPlayed + 1, explosions: category.explosions + 1 },
         },
         currentRound: completedRound,
       },
@@ -346,10 +369,23 @@ export function createCategoryBombStore(
     }),
     abortRound: () => set((state) => ({ ...withCurrentRound(state, null, clock()), activeSessionId: null })),
     editSetup: () => set((state) => withCurrentRound(state, null, clock())),
-    startSetup: (playerNames, turnPolicy, passTimeBonus = DEFAULT_CATEGORY_BOMB_PASS_TIME_BONUS, timer = DEFAULT_CATEGORY_BOMB_TIMER) => set((state) => {
+    startSetup: (playerNames, turnPolicy, passTimeBonus = DEFAULT_CATEGORY_BOMB_PASS_TIME_BONUS, timer = DEFAULT_CATEGORY_BOMB_TIMER, categoryPool = prompts) => set((state) => {
       const existing = state.activeSessionId ? state.sessionsById[state.activeSessionId] : null
       const sessionId = existing?.id ?? idFactory()
-      const players = existing?.players ?? playerNames.map((name, index) => ({ id: `category-player-${index + 1}`, name: name.trim() }))
+      const usedPlayerIds = new Set(existing?.players.map((player) => player.id) ?? [])
+      const players = playerNames.map((name, index) => {
+        const existingPlayer = existing?.players[index]
+        if (existingPlayer) return { id: existingPlayer.id, name: name.trim() }
+        let suffix = index + 1
+        while (usedPlayerIds.has(`category-player-${suffix}`)) suffix += 1
+        const id = `category-player-${suffix}`
+        usedPlayerIds.add(id)
+        return { id, name: name.trim() }
+      })
+      const statsByPlayerId = Object.fromEntries(players.map((player) => [
+        player.id,
+        existing?.statsByPlayerId[player.id] ?? emptyCategoryBombPlayerStats(),
+      ]))
       const setup: CategoryBombSessionSetup = {
         turnPolicy,
         passTimeBonusEnabled: passTimeBonus.enabled,
@@ -358,11 +394,12 @@ export function createCategoryBombStore(
         timerDisplay: timer.display,
         fuseMinSeconds: timer.minSeconds,
         fuseMaxSeconds: timer.maxSeconds,
+        categoryPool: normalizeCategoryPool(categoryPool, prompts),
       }
-      const round = createCategoryBombRound({ ...setup, players: players.map((player) => ({ ...player, seat: null })) }, prompts, random)
+      const round = createCategoryBombRound({ ...setup, players: players.map((player) => ({ ...player, seat: null })) }, setup.categoryPool, random)
       const timestamp = new Date(clock()).toISOString()
       const session: CategoryBombSessionRecord = existing ? {
-        ...existing, setup, currentRound: round, updatedAt: timestamp,
+        ...existing, players, setup, statsByPlayerId, currentRound: round, updatedAt: timestamp,
       } : {
         id: sessionId,
         name: state.pendingSessionName ?? `Session ${Object.keys(state.sessionsById).length + 1}`,
@@ -375,7 +412,7 @@ export function createCategoryBombStore(
         foulExplosions: 0,
         players,
         setup,
-        statsByPlayerId: Object.fromEntries(players.map((player) => [player.id, emptyCategoryBombPlayerStats()])),
+        statsByPlayerId,
         categoryStatsById: {},
         currentRound: round,
       }
@@ -391,7 +428,11 @@ export function createCategoryBombStore(
       const next = syncCategoryBombClock(state.round, now)
       if (next !== state.round) set(withCurrentRound(state, next, now))
     },
-    replay: (now = clock()) => set((state) => withCurrentRound(state, state.round ? replayCategoryBombRound(state.round, prompts, random, now) : null, now)),
+    replay: (now = clock()) => set((state) => {
+      const session = state.activeSessionId ? state.sessionsById[state.activeSessionId] : null
+      const categoryPool = session?.setup.categoryPool ?? prompts
+      return withCurrentRound(state, state.round ? replayCategoryBombRound(state.round, categoryPool, random, now) : null, now)
+    }),
     returnToPreRound: () => set((state) => {
       if (!state.round) return state
       const round: CategoryBombRound = {
@@ -418,7 +459,7 @@ export function createCategoryBombStore(
     },
   }), {
     name: storageName,
-    version: 3,
+    version: 4,
     storage: jsonStorage(storage),
     migrate: (persisted) => persisted,
     partialize: (state) => ({
@@ -470,6 +511,7 @@ export function createCategoryBombStore(
               timerDisplay: candidate.settings.timerDisplay,
               fuseMinSeconds: candidate.settings.fuseMinSeconds,
               fuseMaxSeconds: candidate.settings.fuseMaxSeconds,
+              categoryPool: categoryBombPrompts.map((prompt) => ({ ...prompt })),
             },
             statsByPlayerId: Object.fromEntries(players.map((player) => [player.id, emptyCategoryBombPlayerStats()])),
             categoryStatsById: {},
