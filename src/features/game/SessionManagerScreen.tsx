@@ -7,9 +7,10 @@ interface SessionManagerScreenProps {
   onBack: () => void
   onCreate: (name: string) => void
   onContinue: (sessionId: string) => void
+  notice?: string
 }
 
-export default function SessionManagerScreen({ onBack, onCreate, onContinue }: SessionManagerScreenProps) {
+export default function SessionManagerScreen({ onBack, onCreate, onContinue, notice }: SessionManagerScreenProps) {
   const sessionsById = useGameStore((state) => state.sessionsById)
   const renameSession = useGameStore((state) => state.renameSession)
   const deleteSession = useGameStore((state) => state.deleteSession)
@@ -30,6 +31,7 @@ export default function SessionManagerScreen({ onBack, onCreate, onContinue }: S
     onContinue={onContinue}
     onRename={renameSession}
     onDelete={deleteSession}
+    notice={notice}
     deleteDescription="This permanently removes its stats and any unfinished round from this browser."
     renderStats={(sessionId) => {
       const session = sessionsById[sessionId]

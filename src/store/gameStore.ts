@@ -746,7 +746,9 @@ export function createGameStore(
       lobbyIntent: state.lobbyIntent,
     }),
     merge: (persisted, current) => {
-      const saved = persisted as Partial<GameStoreState>
+      const saved = persisted && typeof persisted === 'object'
+        ? persisted as Partial<GameStoreState>
+        : {}
       const sessionsById = isRecord(saved.sessionsById)
         ? Object.fromEntries(Object.entries(saved.sessionsById).flatMap(([id, value]) => {
             const session = normalizeSessionRecord(id, value)

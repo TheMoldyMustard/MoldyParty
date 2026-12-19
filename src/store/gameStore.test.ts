@@ -23,6 +23,15 @@ const setup: GameSetupInput = {
 describe('game store', () => {
   beforeEach(() => localStorage.clear())
 
+  it('finishes hydration when no saved game exists yet', async () => {
+    const store = createGameStore('empty-game-store')
+
+    await store.persist.rehydrate()
+
+    expect(store.persist.hasHydrated()).toBe(true)
+    expect(store.getState().game).toBeNull()
+  })
+
   function completePrivateRound(store: ReturnType<typeof createGameStore>) {
     store.getState().confirmRole(); store.getState().confirmRole(); store.getState().confirmRole()
     store.getState().beginVoting()

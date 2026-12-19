@@ -25,12 +25,16 @@ import type { CategoryBombCategory } from './domain/categoryBombCategories'
 import RouletteScreen from './features/roulette/RouletteScreen'
 import { createRouletteRosterOptions } from './features/roulette/sessionRosters'
 import { useImpostorAudio, type ImpostorAudioController } from './features/game/useImpostorAudio'
+import { Link, MemoryRouter, Route, Routes, useInRouterContext, useLocation, useNavigate } from 'react-router-dom'
+import { gameRoutes, routes } from './routing/routes'
+import PersistHydrationGate, { type HydratableStore } from './routing/PersistHydrationGate'
+import RouteFocusAndAnnouncement from './routing/RouteFocusAndAnnouncement'
 
-type AppView = 'home' | 'sessions' | 'lobby' | 'packs' | 'charades-sessions' | 'charades' | 'charades-packs' | 'category-bomb-sessions' | 'category-bomb' | 'category-bomb-categories' | 'roulette'
 type CategoryBombDraft = CategoryBombSetupDraft
 
-interface AppProps {
+export interface AppProps {
   impostorAudioController?: ImpostorAudioController
+  hydrationStores?: HydratableStore[]
 }
 
 type HomeGameId = 'impostor' | 'charades' | 'category-bomb' | 'roulette'
@@ -46,6 +50,14 @@ const homeGames: Array<{
   { id: 'category-bomb', label: 'Think fast', title: 'Category Bomb', description: 'Name it, tap it, and pass before the configurable timer explodes.' },
   { id: 'roulette', label: 'Quick picker', title: 'Name Roulette', description: 'Add names or borrow a saved session, then let the wheel choose.' },
 ]
+
+const routingStores: HydratableStore[] = [appStore, gameStore, charadesStore, categoryBombStore].map((store) => ({
+  persist: {
+    hasHydrated: () => store.persist.hasHydrated(),
+    onFinishHydration: (listener) => store.persist.onFinishHydration(() => listener()),
+    rehydrate: () => store.persist.rehydrate(),
+  },
+}))
 
 function GamePieceArt({ gameId }: { gameId: HomeGameId }) {
   if (gameId === 'impostor') return <div className="piece-scene piece-scene--pawns" aria-hidden="true"><span /><span /><span /></div>
@@ -146,14 +158,31 @@ function HomeScreen({ onOpenGame }: { onOpenGame: (gameId: HomeGameId) => void }
   </main>
 }
 
+function NotFoundScreen() {
+  return <main className="screen screen--centered">
+    <section className="panel stack" aria-labelledby="not-found-title">
+      <span className="eyebrow">Wrong turn</span>
+      <h1 id="not-found-title">Page not found</h1>
+      <p className="muted">That MoldyParty screen does not exist on this device.</p>
+      <Link className="button button--hero" to={routes.home}>Return to MoldyParty</Link>
+    </section>
+  </main>
+}
+
+function RecoveringGameScreen() {
+  return <main className="screen screen--centered"><p role="status">Checking for a saved game…</p></main>
+}
+
 function AppContent({ impostorAudioController }: AppProps) {
   const defaultImpostorAudio = useImpostorAudio()
   const impostorAudio = impostorAudioController ?? defaultImpostorAudio
-  const [view, setView] = useState<AppView>('home')
+  const location = useLocation()
+  const navigate = useNavigate()
   const [lobbyDraft, setLobbyDraft] = useState<LobbyDraft | null>(null)
   const [preferredPackId, setPreferredPackId] = useState<string | null>(null)
   const [preferredCharadesPackId, setPreferredCharadesPackId] = useState<string | null>(null)
   const [lobbyNotice, setLobbyNotice] = useState('')
+  const [impostorRecoveryNotice, setImpostorRecoveryNotice] = useState('')
   const [categoryBombDraft, setCategoryBombDraft] = useState<CategoryBombDraft | null>(null)
   const [categoryBombRecoveryNotice, setCategoryBombRecoveryNotice] = useState('')
   const [charadesRecoveryNotice, setCharadesRecoveryNotice] = useState('')
@@ -170,21 +199,26 @@ function AppContent({ impostorAudioController }: AppProps) {
   const createSession = useGameStore((state) => state.createSession)
   const continueSession = useGameStore((state) => state.continueSession)
   const activeSessionId = useGameStore((state) => state.activeSessionId)
+  const impostorPendingSessionName = useGameStore((state) => state.pendingSessionName)
+  const impostorSetup = useGameStore((state) => state.setup)
   const impostorSessions = useGameStore((state) => state.sessionsById)
   const charadesSession = useCharadesStore((state) => state.session)
   const charadesSessions = useCharadesStore((state) => state.sessionsById)
   const charadesSessionId = useCharadesStore((state) => state.activeSessionId)
+  const charadesPendingSessionName = useCharadesStore((state) => state.pendingSessionName)
   const createCharadesSession = useCharadesStore((state) => state.createSession)
   const continueCharadesSession = useCharadesStore((state) => state.continueSession)
   const activeCharadesSession = charadesSessionId ? charadesSessions[charadesSessionId] : null
   const categoryBombRound = useCategoryBombStore((state) => state.round)
   const categoryBombSessions = useCategoryBombStore((state) => state.sessionsById)
   const categoryBombSessionId = useCategoryBombStore((state) => state.activeSessionId)
+  const categoryBombPendingSessionName = useCategoryBombStore((state) => state.pendingSessionName)
   const createCategoryBombSession = useCategoryBombStore((state) => state.createSession)
   const continueCategoryBombSession = useCategoryBombStore((state) => state.continueSession)
   const activeCategoryBombSession = categoryBombSessionId ? categoryBombSessions[categoryBombSessionId] : null
   const explicitActiveGame = useAppStore((state) => state.activeGameId)
   const activeGame = resolveActiveGame(explicitActiveGame, game !== null, charadesSession !== null, categoryBombRound !== null)
+  const hadActiveGameRef = useRef(Boolean(activeGame))
   const rouletteRosterOptions = createRouletteRosterOptions([
     { gameId: 'impostor', gameLabel: 'Impostor', sessions: impostorSessions },
     { gameId: 'charades', gameLabel: 'Forehead Charades', sessions: charadesSessions },
@@ -192,27 +226,96 @@ function AppContent({ impostorAudioController }: AppProps) {
   ])
 
   useEffect(() => {
-    if (view !== 'home') return
-    if (explicitActiveGame === 'charades' && !charadesSession) {
+    if (location.pathname.length > 1 && location.pathname.endsWith('/')) {
+      navigate(`${location.pathname.replace(/\/+$/, '')}${location.search}${location.hash}`, { replace: true })
+    }
+  }, [location.hash, location.pathname, location.search, navigate])
+
+  useEffect(() => {
+    if (!activeGame) return
+    const playPath = gameRoutes[activeGame].play
+    if (location.pathname !== playPath) navigate(playPath, { replace: true })
+  }, [activeGame, location.pathname, navigate])
+
+  useEffect(() => {
+    const justLeftActiveGame = !activeGame && hadActiveGameRef.current
+    hadActiveGameRef.current = Boolean(activeGame)
+    if (activeGame || justLeftActiveGame) return
+    const path = location.pathname
+    const redirect = (target: string, notice: string, setNotice: (value: string) => void) => {
+      setNotice(notice)
+      navigate(target, { replace: true })
+    }
+
+    if (path === gameRoutes.impostor.play) {
+      redirect(gameRoutes.impostor.sessions, 'That unfinished Impostor game is no longer available on this browser.', setImpostorRecoveryNotice)
+      return
+    }
+    if (path === gameRoutes.charades.play) {
+      redirect(gameRoutes.charades.sessions, 'That unfinished Charades game is no longer available on this browser.', setCharadesRecoveryNotice)
+      return
+    }
+    if (path === gameRoutes['category-bomb'].play) {
+      redirect(gameRoutes['category-bomb'].sessions, 'That unfinished Category Bomb game is no longer available on this browser.', setCategoryBombRecoveryNotice)
+      return
+    }
+
+    const impostorContext = Boolean(activeSessionId || impostorPendingSessionName || impostorSetup)
+    if ((path === gameRoutes.impostor.setup || path === gameRoutes.impostor.manage) && !impostorContext) {
+      redirect(gameRoutes.impostor.sessions, 'Create or continue a session before opening setup.', setImpostorRecoveryNotice)
+      return
+    }
+    const charadesContext = Boolean(charadesSessionId || charadesPendingSessionName)
+    if ((path === gameRoutes.charades.setup || path === gameRoutes.charades.manage) && !charadesContext) {
+      redirect(gameRoutes.charades.sessions, 'Create or continue a session before opening setup.', setCharadesRecoveryNotice)
+      return
+    }
+    const categoryBombContext = Boolean(categoryBombSessionId || categoryBombPendingSessionName)
+    if ((path === gameRoutes['category-bomb'].setup || path === gameRoutes['category-bomb'].manage) && !categoryBombContext) {
+      redirect(gameRoutes['category-bomb'].sessions, 'Create or continue a session before opening setup.', setCategoryBombRecoveryNotice)
+    }
+  }, [
+    activeGame,
+    activeSessionId,
+    categoryBombPendingSessionName,
+    categoryBombSessionId,
+    charadesPendingSessionName,
+    charadesSessionId,
+    impostorPendingSessionName,
+    impostorSetup,
+    location.pathname,
+    navigate,
+  ])
+
+  useEffect(() => {
+    if (activeGame) return
+    if (explicitActiveGame === 'impostor' && !game) {
+      const timeout = window.setTimeout(() => {
+        setImpostorRecoveryNotice('The unfinished Impostor game could not be recovered. Your saved session and completed statistics are still available.')
+        appStore.getState().setActiveGame(null)
+        navigate(gameRoutes.impostor.sessions, { replace: true })
+      }, 0)
+      return () => window.clearTimeout(timeout)
+    } else if (explicitActiveGame === 'charades' && !charadesSession) {
       const timeout = window.setTimeout(() => {
         setCharadesRecoveryNotice('The unfinished Charades game could not be recovered. Your saved session and completed statistics are still available.')
         appStore.getState().setActiveGame(null)
-        setView('charades-sessions')
+        navigate(gameRoutes.charades.sessions, { replace: true })
       }, 0)
       return () => window.clearTimeout(timeout)
     } else if (explicitActiveGame === 'category-bomb' && !categoryBombRound) {
       const timeout = window.setTimeout(() => {
         setCategoryBombRecoveryNotice('The unfinished Category Bomb round could not be recovered. Your saved session and completed statistics are still available.')
         appStore.getState().setActiveGame(null)
-        setView('category-bomb-sessions')
+        navigate(gameRoutes['category-bomb'].sessions, { replace: true })
       }, 0)
       return () => window.clearTimeout(timeout)
     }
-  }, [categoryBombRound, charadesSession, explicitActiveGame, view])
+  }, [activeGame, categoryBombRound, charadesSession, explicitActiveGame, game, navigate])
 
-  if (activeGame === 'charades' && charadesSession) return <CharadesGame onExit={() => setView('charades-sessions')} />
+  if (activeGame === 'charades' && charadesSession) return <CharadesGame onExit={() => navigate(gameRoutes.charades.sessions)} />
   if (activeGame === 'category-bomb' && categoryBombRound) return <CategoryBombGame
-    onExit={() => { categoryBombStore.getState().reset(); appStore.getState().setActiveGame(null); setCategoryBombDraft(null); setView('category-bomb-sessions') }}
+    onExit={() => { categoryBombStore.getState().reset(); appStore.getState().setActiveGame(null); setCategoryBombDraft(null); navigate(gameRoutes['category-bomb'].sessions) }}
     onSetup={() => {
       const round = categoryBombStore.getState().round
       const session = categoryBombStore.getState().activeSessionId
@@ -231,14 +334,14 @@ function AppContent({ impostorAudioController }: AppProps) {
       })
       categoryBombStore.getState().editSetup()
       appStore.getState().setActiveGame(null)
-      setView('category-bomb')
+      navigate(gameRoutes['category-bomb'].setup)
     }}
   />
 
   if (activeGame === 'impostor' && game?.phase === 'GAME_OVER') return <GameOverScreen
     audio={impostorAudio}
-    onChangeCategory={() => { void impostorAudio.stop(); changeCategory(); setLobbyDraft(null); setView('lobby') }}
-    onReturnToSessions={() => { void impostorAudio.stop(); returnToLobby(); setView('sessions') }}
+    onChangeCategory={() => { void impostorAudio.stop(); changeCategory(); setLobbyDraft(null); navigate(gameRoutes.impostor.setup) }}
+    onReturnToSessions={() => { void impostorAudio.stop(); returnToLobby(); navigate(gameRoutes.impostor.sessions) }}
   />
 
   let activeGameScreen: ReactNode = null
@@ -248,25 +351,25 @@ function AppContent({ impostorAudioController }: AppProps) {
   if (activeGame === 'impostor' && game?.phase === 'OUTLIER_GUESS') activeGameScreen = <OutlierGuessScreen audio={impostorAudio} />
   if (activeGameScreen) return <>
     {activeGameScreen}
-    <AbortGameDialog onConfirm={() => { void impostorAudio.stop(); abortGame(); setView('sessions') }} />
+    <AbortGameDialog onConfirm={() => { void impostorAudio.stop(); abortGame(); navigate(gameRoutes.impostor.sessions) }} />
   </>
 
-  if (view === 'roulette') return <RouletteScreen rosterOptions={rouletteRosterOptions} onBack={() => setView('home')} />
-
-  if (view === 'sessions') return <SessionManagerScreen
-    onBack={() => { appStore.getState().setActiveGame(null); setView('home') }}
-    onCreate={(name) => { createSession(name); setLobbyDraft(null); setView('lobby') }}
+  const rouletteScreen = <RouletteScreen rosterOptions={rouletteRosterOptions} onBack={() => navigate(routes.home)} />
+  const impostorSessionsScreen = <SessionManagerScreen
+    notice={impostorRecoveryNotice}
+    onBack={() => { appStore.getState().setActiveGame(null); navigate(routes.home) }}
+    onCreate={(name) => { createSession(name); setLobbyDraft(null); navigate(gameRoutes.impostor.setup) }}
     onContinue={(sessionId) => {
       continueSession(sessionId)
-      if (!gameStore.getState().game) setView('lobby')
+      if (!gameStore.getState().game) navigate(gameRoutes.impostor.setup)
     }}
   />
-  if (view === 'lobby') return <LobbyScreen audio={impostorAudio} draft={lobbyDraft} preferredPackId={preferredPackId} onPreferredPackApplied={() => setPreferredPackId(null)} notice={lobbyNotice} onDraftChange={setLobbyDraft} onBack={() => setView('sessions')} onManagePacks={() => setView('packs')} rosterLocked={activeSessionId !== null} />
-  if (view === 'packs') return <main className="screen"><nav className="topbar"><button className="text-button" onClick={() => setView('lobby')}>← Back to setup</button></nav><PackManager onImported={(packId) => { setPreferredPackId(packId); setLobbyNotice('Pack imported and ready in your round.'); setView('lobby') }} /></main>
-  if (view === 'charades-sessions') return <CharadesSessionManagerScreen
+  const impostorSetupScreen = <LobbyScreen audio={impostorAudio} draft={lobbyDraft} preferredPackId={preferredPackId} onPreferredPackApplied={() => setPreferredPackId(null)} notice={lobbyNotice} onDraftChange={setLobbyDraft} onBack={() => navigate(gameRoutes.impostor.sessions)} onManagePacks={() => navigate(gameRoutes.impostor.manage)} rosterLocked={activeSessionId !== null} />
+  const impostorPacksScreen = <main className="screen"><nav className="topbar"><button className="text-button" onClick={() => navigate(gameRoutes.impostor.setup)}>← Back to setup</button></nav><PackManager onImported={(packId) => { setPreferredPackId(packId); setLobbyNotice('Pack imported and ready in your round.'); navigate(gameRoutes.impostor.setup) }} /></main>
+  const charadesSessionsScreen = <CharadesSessionManagerScreen
     notice={charadesRecoveryNotice}
-    onBack={() => { appStore.getState().setActiveGame(null); setView('home') }}
-    onCreate={(name) => { setCharadesRecoveryNotice(''); createCharadesSession(name); setView('charades') }}
+    onBack={() => { appStore.getState().setActiveGame(null); navigate(routes.home) }}
+    onCreate={(name) => { setCharadesRecoveryNotice(''); createCharadesSession(name); navigate(gameRoutes.charades.setup) }}
     onContinue={(sessionId) => {
       continueCharadesSession(sessionId)
       const record = charadesStore.getState().sessionsById[sessionId]
@@ -276,10 +379,10 @@ function AppContent({ impostorAudioController }: AppProps) {
       }
       setCharadesRecoveryNotice('')
       if (record.currentGame) appStore.getState().setActiveGame('charades')
-      else setView('charades')
+      else navigate(gameRoutes.charades.setup)
     }}
   />
-  if (view === 'charades') return <CharadesSetupScreen
+  const charadesSetupScreen = <CharadesSetupScreen
     preferredPackId={preferredCharadesPackId}
     initialSettings={activeCharadesSession?.setup}
     initialPlayers={activeCharadesSession?.players}
@@ -288,15 +391,15 @@ function AppContent({ impostorAudioController }: AppProps) {
     onBack={() => {
       charadesStore.setState({ session: null, activeSessionId: null, pendingSessionName: null })
       appStore.getState().setActiveGame(null)
-      setView('charades-sessions')
+      navigate(gameRoutes.charades.sessions)
     }}
-    onManagePacks={() => setView('charades-packs')}
+    onManagePacks={() => navigate(gameRoutes.charades.manage)}
   />
-  if (view === 'charades-packs') return <main className="screen"><nav className="topbar"><button className="text-button" onClick={() => setView('charades')}>← Back to Charades</button></nav><PackManager onImported={(packId) => { setPreferredCharadesPackId(packId); setView('charades') }} /></main>
-  if (view === 'category-bomb-sessions') return <CategoryBombSessionManagerScreen
+  const charadesPacksScreen = <main className="screen"><nav className="topbar"><button className="text-button" onClick={() => navigate(gameRoutes.charades.setup)}>← Back to Charades</button></nav><PackManager onImported={(packId) => { setPreferredCharadesPackId(packId); navigate(gameRoutes.charades.setup) }} /></main>
+  const categoryBombSessionsScreen = <CategoryBombSessionManagerScreen
     notice={categoryBombRecoveryNotice}
-    onBack={() => { appStore.getState().setActiveGame(null); setView('home') }}
-    onCreate={(name) => { setCategoryBombRecoveryNotice(''); createCategoryBombSession(name); setCategoryBombDraft(null); setView('category-bomb') }}
+    onBack={() => { appStore.getState().setActiveGame(null); navigate(routes.home) }}
+    onCreate={(name) => { setCategoryBombRecoveryNotice(''); createCategoryBombSession(name); setCategoryBombDraft(null); navigate(gameRoutes['category-bomb'].setup) }}
     onContinue={(sessionId) => {
       continueCategoryBombSession(sessionId)
       const session = categoryBombStore.getState().sessionsById[sessionId]
@@ -317,17 +420,17 @@ function AppContent({ impostorAudioController }: AppProps) {
           fuseMaxSeconds: session.setup.fuseMaxSeconds,
           categoryPool: session.setup.categoryPool,
         } : null)
-        setView('category-bomb')
+        navigate(gameRoutes['category-bomb'].setup)
       } else {
         appStore.getState().setActiveGame('category-bomb')
       }
     }}
   />
-  if (view === 'category-bomb-categories') return <CategoryBombCategoryManager
-    onBack={() => setView('category-bomb')}
+  const categoryBombCategoriesScreen = <CategoryBombCategoryManager
+    onBack={() => navigate(gameRoutes['category-bomb'].setup)}
     onChanged={handleCategoryLibraryChanged}
   />
-  if (view === 'category-bomb') return <CategoryBombSetupScreen
+  const categoryBombSetupScreen = <CategoryBombSetupScreen
     initialPlayerNames={categoryBombDraft?.playerNames ?? activeCategoryBombSession?.players.map((player) => player.name)}
     initialTurnPolicy={categoryBombDraft?.turnPolicy ?? activeCategoryBombSession?.setup.turnPolicy}
     initialPassTimeBonusEnabled={categoryBombDraft?.passTimeBonusEnabled ?? activeCategoryBombSession?.setup.passTimeBonusEnabled}
@@ -338,25 +441,56 @@ function AppContent({ impostorAudioController }: AppProps) {
     initialFuseMaxSeconds={categoryBombDraft?.fuseMaxSeconds ?? activeCategoryBombSession?.setup.fuseMaxSeconds}
     initialCategoryPool={categoryBombDraft?.categoryPool ?? activeCategoryBombSession?.setup.categoryPool}
     playerRemovalLocked={Boolean(activeCategoryBombSession)}
-    onManageCategories={(draft) => { setCategoryBombDraft(draft); setView('category-bomb-categories') }}
+    onManageCategories={(draft) => { setCategoryBombDraft(draft); navigate(gameRoutes['category-bomb'].manage) }}
     onBack={() => {
       categoryBombStore.setState({ round: null, activeSessionId: null, pendingSessionName: null })
       appStore.getState().setActiveGame(null)
       setCategoryBombDraft(null)
-      setView('category-bomb-sessions')
+      navigate(gameRoutes['category-bomb'].sessions)
     }}
   />
 
-  return <HomeScreen onOpenGame={(gameId) => {
-    if (gameId === 'impostor') { appStore.getState().setActiveGame('impostor'); setView('sessions') }
-    if (gameId === 'charades') { appStore.getState().setActiveGame('charades'); setView('charades-sessions') }
-    if (gameId === 'category-bomb') { setCategoryBombDraft(null); appStore.getState().setActiveGame('category-bomb'); setView('category-bomb-sessions') }
-    if (gameId === 'roulette') setView('roulette')
+  const homeScreen = <HomeScreen onOpenGame={(gameId) => {
+    if (gameId === 'impostor') navigate(gameRoutes.impostor.sessions)
+    if (gameId === 'charades') navigate(gameRoutes.charades.sessions)
+    if (gameId === 'category-bomb') { setCategoryBombDraft(null); navigate(gameRoutes['category-bomb'].sessions) }
+    if (gameId === 'roulette') navigate(routes.roulette)
   }} />
+
+  return <Routes>
+    <Route path={routes.home} element={homeScreen} />
+    <Route path={routes.roulette} element={rouletteScreen} />
+    <Route path={gameRoutes.impostor.sessions} element={impostorSessionsScreen} />
+    <Route path={gameRoutes.impostor.setup} element={impostorSetupScreen} />
+    <Route path={gameRoutes.impostor.manage} element={impostorPacksScreen} />
+    <Route path={gameRoutes.impostor.play} element={<RecoveringGameScreen />} />
+    <Route path={gameRoutes.charades.sessions} element={charadesSessionsScreen} />
+    <Route path={gameRoutes.charades.setup} element={charadesSetupScreen} />
+    <Route path={gameRoutes.charades.manage} element={charadesPacksScreen} />
+    <Route path={gameRoutes.charades.play} element={<RecoveringGameScreen />} />
+    <Route path={gameRoutes['category-bomb'].sessions} element={categoryBombSessionsScreen} />
+    <Route path={gameRoutes['category-bomb'].setup} element={categoryBombSetupScreen} />
+    <Route path={gameRoutes['category-bomb'].manage} element={categoryBombCategoriesScreen} />
+    <Route path={gameRoutes['category-bomb'].play} element={<RecoveringGameScreen />} />
+    <Route path={routes.notFound} element={<NotFoundScreen />} />
+  </Routes>
 }
 
-function App({ impostorAudioController }: AppProps) {
-  return <div className="theme-root" data-testid="theme-root" data-theme="light"><AppContent impostorAudioController={impostorAudioController} /><InstallPrompt /><UpdatePrompt /></div>
+function AppShell({ impostorAudioController, hydrationStores = routingStores }: AppProps) {
+  return <div className="theme-root" data-testid="theme-root" data-theme="light">
+    <PersistHydrationGate stores={hydrationStores}>
+      <RouteFocusAndAnnouncement />
+      <AppContent impostorAudioController={impostorAudioController} />
+    </PersistHydrationGate>
+    <InstallPrompt />
+    <UpdatePrompt />
+  </div>
+}
+
+function App(props: AppProps) {
+  const hasRouter = useInRouterContext()
+  if (hasRouter) return <AppShell {...props} />
+  return <MemoryRouter initialEntries={[routes.home]}><AppShell {...props} hydrationStores={props.hydrationStores ?? []} /></MemoryRouter>
 }
 
 export default App

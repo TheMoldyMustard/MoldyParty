@@ -311,7 +311,8 @@ test('can abort an unfinished game without counting it', async ({ page }, testIn
   await expect(page.getByRole('button', { name: 'Continue Abort Crew' })).toContainText('0 completed rounds')
 
   await page.reload()
-  await page.getByRole('button', { name: 'Open Impostor' }).click()
+  await expect(page).toHaveURL(/\/impostor\/sessions$/)
+  await expect(page.getByRole('heading', { name: 'Impostor sessions' })).toBeVisible()
   await page.getByRole('button', { name: 'Continue Abort Crew' }).click()
   await expect(page.getByRole('heading', { name: 'Who can you trust?' })).toBeVisible()
   await expect(page.getByLabel('Player 1 name')).toHaveValue('Alex')
