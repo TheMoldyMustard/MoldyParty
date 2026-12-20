@@ -20,7 +20,7 @@ export default function PersistHydrationGate({ children, stores }: PersistHydrat
     const update = () => setHydrated(stores.every((store) => store.persist.hasHydrated()))
     const unsubscribe = stores.map((store) => store.persist.onFinishHydration(update))
     update()
-    void Promise.all(stores.map((store) => store.persist.rehydrate())).then(update)
+    void Promise.allSettled(stores.map((store) => store.persist.rehydrate())).then(() => setHydrated(true))
     return () => unsubscribe.forEach((stop) => stop())
   }, [stores])
 

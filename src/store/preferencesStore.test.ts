@@ -72,6 +72,20 @@ describe('preferences store', () => {
     expect(store.getState()).toMatchObject({ appearance: 'light' })
   })
 
+  it('keeps live actions when persisted state contains hostile action fields', async () => {
+    localStorage.setItem('preferences-corrupt-actions-test', JSON.stringify({
+      state: { appearance: 'coquette', setAppearance: null, dismissInstallPrompt: 'broken' },
+      version: 3,
+    }))
+
+    const store = createPreferencesStore('preferences-corrupt-actions-test', localStorage)
+    await store.persist.rehydrate()
+    store.getState().setAppearance('dark')
+
+    expect(store.getState().appearance).toBe('dark')
+    expect(store.getState().dismissInstallPrompt).toBeTypeOf('function')
+  })
+
   it('updates and persists the selected appearance', async () => {
     const store = createPreferencesStore('preferences-appearance-update-test', localStorage)
     store.getState().setAppearance('dark')

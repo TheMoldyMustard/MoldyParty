@@ -2,6 +2,7 @@ import { useStore } from 'zustand'
 import { createStore } from 'zustand/vanilla'
 import { persist, type StateStorage } from 'zustand/middleware'
 import type { AppGameId } from '../domain/types'
+import { safeBrowserStorage } from './safeStorage'
 
 export interface AppStoreState {
   activeGameId: AppGameId | null
@@ -18,7 +19,7 @@ function jsonStorage(storage: StateStorage) {
   }
 }
 
-export function createAppStore(storageName = 'moldyparty-app', storage: StateStorage = localStorage) {
+export function createAppStore(storageName = 'moldyparty-app', storage: StateStorage = safeBrowserStorage) {
   return createStore<AppStoreState>()(persist((set) => ({
     activeGameId: null,
     recoveryNotice: '',

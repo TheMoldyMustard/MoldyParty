@@ -111,6 +111,22 @@ describe('MoldyParty app shell', () => {
     expect(screen.getByRole('main').querySelector('.brand-lockup')).toHaveProperty('inert', false)
   })
 
+  it.each(['Light', 'Coquette', 'Dark'])('traps Tab on the selected %s appearance radio', async (mode) => {
+    const user = userEvent.setup()
+    render(<App />)
+    await user.click(screen.getByRole('button', { name: 'Settings' }))
+    const dialog = screen.getByRole('dialog', { name: 'Settings' })
+    const close = within(dialog).getByRole('button', { name: 'Close settings' })
+    const selected = within(dialog).getByRole('radio', { name: mode })
+    await user.click(selected)
+
+    close.focus()
+    await user.keyboard('{Shift>}{Tab}{/Shift}')
+    expect(selected).toHaveFocus()
+    await user.keyboard('{Tab}')
+    expect(close).toHaveFocus()
+  })
+
   it('supports arrow-key navigation across the three-way appearance switch', async () => {
     const user = userEvent.setup()
     render(<App />)

@@ -2,6 +2,7 @@ import { useStore } from 'zustand'
 import { createStore } from 'zustand/vanilla'
 import { persist, type StateStorage } from 'zustand/middleware'
 import { DEFAULT_APPEARANCE, normalizeAppearance, type AppearanceMode } from '../theme/appearance'
+import { safeBrowserStorage } from './safeStorage'
 
 export interface PreferencesState {
   defaultDiscussionSeconds: number | null
@@ -44,7 +45,7 @@ function jsonStorage(storage: StateStorage) {
 
 export function createPreferencesStore(
   storageName = 'moldyparty-preferences',
-  storage: StateStorage = localStorage,
+  storage: StateStorage = safeBrowserStorage,
 ) {
   return createStore<PreferencesState>()(persist((set) => ({
     defaultDiscussionSeconds: 180,
@@ -64,17 +65,28 @@ export function createPreferencesStore(
     migrate: (persisted) => {
       const saved = persisted && typeof persisted === 'object' ? persisted as Partial<PreferencesState> : {}
       return {
-        ...saved,
+        defaultDiscussionSeconds: typeof saved.defaultDiscussionSeconds === 'number' || saved.defaultDiscussionSeconds === null ? saved.defaultDiscussionSeconds : 180,
+        installPromptDismissed: typeof saved.installPromptDismissed === 'boolean' ? saved.installPromptDismissed : false,
         soundEnabled: typeof saved.soundEnabled === 'boolean' ? saved.soundEnabled : true,
         hapticsEnabled: typeof saved.hapticsEnabled === 'boolean' ? saved.hapticsEnabled : true,
         appearance: normalizeAppearance(saved.appearance),
       }
     },
+    partialize: (state) => ({
+      defaultDiscussionSeconds: state.defaultDiscussionSeconds,
+      installPromptDismissed: state.installPromptDismissed,
+      soundEnabled: state.soundEnabled,
+      hapticsEnabled: state.hapticsEnabled,
+      appearance: state.appearance,
+    }),
     merge: (persisted, current) => {
       const saved = persisted && typeof persisted === 'object' ? persisted as Partial<PreferencesState> : {}
       return {
         ...current,
-        ...saved,
+        defaultDiscussionSeconds: typeof saved.defaultDiscussionSeconds === 'number' || saved.defaultDiscussionSeconds === null ? saved.defaultDiscussionSeconds : current.defaultDiscussionSeconds,
+        installPromptDismissed: typeof saved.installPromptDismissed === 'boolean' ? saved.installPromptDismissed : current.installPromptDismissed,
+        soundEnabled: typeof saved.soundEnabled === 'boolean' ? saved.soundEnabled : current.soundEnabled,
+        hapticsEnabled: typeof saved.hapticsEnabled === 'boolean' ? saved.hapticsEnabled : current.hapticsEnabled,
         appearance: normalizeAppearance(saved.appearance),
       }
     },

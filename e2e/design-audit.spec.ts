@@ -86,6 +86,7 @@ test('all appearance palettes preserve text, focus, and selected-control contras
       const parse = (color: string) => {
         if (color.startsWith('#')) {
           const hex = color.slice(1)
+          if (hex.length === 3) return [...hex].map((digit) => Number.parseInt(digit + digit, 16))
           return [0, 2, 4].map((index) => Number.parseInt(hex.slice(index, index + 2), 16))
         }
         return color.match(/[\d.]+/g)!.slice(0, 3).map(Number)
@@ -110,6 +111,10 @@ test('all appearance palettes preserve text, focus, and selected-control contras
         success: contrast(token('--success-text'), token('--success-soft')),
         warning: contrast(token('--warning-text'), token('--brand-soft')),
         info: contrast(token('--info'), token('--surface')),
+        brandAction: contrast(token('--brand-foreground'), token('--brand')),
+        dangerAction: contrast(token('--danger-foreground'), token('--danger')),
+        gameControl: contrast(token('--game-control-foreground'), token('--game-category-bomb')),
+        foulAction: contrast(token('--foul-foreground'), token('--foul-strong')),
       }
     })
 
@@ -122,7 +127,63 @@ test('all appearance palettes preserve text, focus, and selected-control contras
     expect(ratios.success, `${mode} success status`).toBeGreaterThanOrEqual(4.5)
     expect(ratios.warning, `${mode} warning status`).toBeGreaterThanOrEqual(4.5)
     expect(ratios.info, `${mode} informational text`).toBeGreaterThanOrEqual(4.5)
+    expect(ratios.brandAction, `${mode} primary actions`).toBeGreaterThanOrEqual(4.5)
+    expect(ratios.dangerAction, `${mode} danger actions`).toBeGreaterThanOrEqual(4.5)
+    expect(ratios.gameControl, `${mode} game controls`).toBeGreaterThanOrEqual(4.5)
+    expect(ratios.foulAction, `${mode} foul action`).toBeGreaterThanOrEqual(4.5)
   }
+})
+
+test('rendered primary actions preserve contrast in every appearance', async ({ page }) => {
+  await page.goto('/')
+  for (const mode of ['Light', 'Coquette', 'Dark']) {
+    await page.getByRole('radiogroup', { name: 'Quick appearance' }).getByRole('radio', { name: mode }).click()
+    await page.getByRole('button', { name: 'Open Impostor' }).click()
+    const action = page.getByRole('button', { name: 'Create new session' })
+    const ratio = await action.evaluate((element) => {
+      const parse = (color: string) => color.match(/[\d.]+/g)!.slice(0, 3).map(Number)
+      const luminance = (color: string) => {
+        const [red, green, blue] = parse(color).map((value) => value / 255).map((value) => value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4)
+        return .2126 * red + .7152 * green + .0722 * blue
+      }
+      const style = getComputedStyle(element)
+      const foreground = luminance(style.color)
+      const background = luminance(style.backgroundColor)
+      return (Math.max(foreground, background) + .05) / (Math.min(foreground, background) + .05)
+    })
+    expect(ratio, `${mode} Create new session`).toBeGreaterThanOrEqual(4.5)
+    await page.getByRole('button', { name: '← MoldyParty' }).click()
+  }
+})
+
+test('rendered Dark Henyo controls preserve contrast', async ({ page }) => {
+  await page.clock.install()
+  await page.goto('/')
+  await page.getByRole('radiogroup', { name: 'Quick appearance' }).getByRole('radio', { name: 'Dark' }).click()
+  await page.getByRole('button', { name: 'Open Forehead Charades' }).click()
+  await page.getByRole('button', { name: 'Create new session' }).click()
+  await page.getByLabel('Session name').fill('Contrast Crew')
+  await page.getByRole('button', { name: 'Set up session' }).click()
+  await page.getByText('Henyo', { exact: true }).click()
+  await page.getByRole('checkbox', { name: /Tilt controls/ }).uncheck()
+  await page.getByRole('checkbox', { name: /Sound/ }).uncheck()
+  await page.getByRole('checkbox', { name: /Haptics/ }).uncheck()
+  await page.getByRole('button', { name: 'Start game' }).click()
+  await page.getByRole('button', { name: 'Start Get Ready' }).click()
+  await page.clock.fastForward(3_000)
+
+  const ratios = await page.locator('.henyo-controls button').evaluateAll((buttons) => buttons.map((button) => {
+    const parse = (color: string) => color.match(/[\d.]+/g)!.slice(0, 3).map(Number)
+    const luminance = (color: string) => {
+      const [red, green, blue] = parse(color).map((value) => value / 255).map((value) => value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4)
+      return .2126 * red + .7152 * green + .0722 * blue
+    }
+    const style = getComputedStyle(button)
+    const foreground = luminance(style.color)
+    const background = luminance(style.backgroundColor)
+    return (Math.max(foreground, background) + .05) / (Math.min(foreground, background) + .05)
+  }))
+  for (const ratio of ratios) expect(ratio).toBeGreaterThanOrEqual(4.5)
 })
 
 test('appearance controls remain operable in forced-colors mode', async ({ page }) => {
@@ -135,6 +196,46 @@ test('appearance controls remain operable in forced-colors mode', async ({ page 
   await expect(selector.getByRole('radio', { name: 'Coquette' }).locator('xpath=..')).toHaveCSS('outline-style', 'solid')
   await page.getByRole('button', { name: 'Settings' }).click()
   await expect(page.getByRole('dialog', { name: 'Settings' }).getByRole('radio', { name: 'Dark' })).toBeVisible()
+})
+
+for (const denial of ['getter', 'method'] as const) {
+  test(`blocked local storage ${denial} still reaches an interactive home screen`, async ({ page }) => {
+    await page.addInitScript((blockedAt) => {
+      if (blockedAt === 'getter') {
+        Object.defineProperty(window, 'localStorage', {
+          configurable: true,
+          get() { throw new DOMException('Storage is blocked', 'SecurityError') },
+        })
+        return
+      }
+      Object.defineProperty(window.localStorage, 'getItem', {
+        configurable: true,
+        value() { throw new DOMException('Storage is blocked', 'SecurityError') },
+      })
+    }, denial)
+    await page.goto('/')
+
+    await expect(page.getByRole('heading', { name: 'MoldyParty' })).toBeVisible()
+    await page.getByRole('radiogroup', { name: 'Quick appearance' }).getByRole('radio', { name: 'Coquette' }).click()
+    await expect(page.getByTestId('theme-root')).toHaveAttribute('data-theme', 'coquette')
+  })
+}
+
+test('Settings traps Tab on the selected radio in every mode', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Settings' }).click()
+  const settings = page.getByRole('dialog', { name: 'Settings' })
+  const close = settings.getByRole('button', { name: 'Close settings' })
+
+  for (const mode of ['Light', 'Coquette', 'Dark']) {
+    const radio = settings.getByRole('radio', { name: mode })
+    await radio.click()
+    await close.focus()
+    await page.keyboard.press('Shift+Tab')
+    await expect(radio).toBeFocused()
+    await page.keyboard.press('Tab')
+    await expect(close).toBeFocused()
+  }
 })
 
 for (const viewport of [
@@ -180,4 +281,37 @@ test('home remains usable at 200 percent text size', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'MoldyParty' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Open Impostor' })).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+
+  await page.getByRole('button', { name: 'Settings' }).click()
+  const settings = page.getByRole('dialog', { name: 'Settings' })
+  const overflows = await settings.locator('*').evaluateAll((elements) => elements
+    .filter((element) => !element.classList.contains('sr-only') && element.scrollWidth > element.clientWidth)
+    .map((element) => ({
+      className: element.className,
+      clientWidth: element.clientWidth,
+      scrollWidth: element.scrollWidth,
+      tagName: element.tagName,
+      text: element.textContent?.trim(),
+    })))
+  const dialogGeometry = await settings.evaluate((dialog) => ({
+    clientWidth: dialog.clientWidth,
+    offsetWidth: dialog.offsetWidth,
+    scrollWidth: dialog.scrollWidth,
+  }))
+  expect(overflows, JSON.stringify(dialogGeometry)).toEqual([])
+  expect(dialogGeometry.scrollWidth, JSON.stringify(dialogGeometry)).toBeLessThanOrEqual(dialogGeometry.clientWidth)
+})
+
+test('title utilities do not overlap at 200 percent text size', async ({ page }) => {
+  await page.setViewportSize({ width: 561, height: 720 })
+  await page.goto('/')
+  await page.evaluate(() => { document.documentElement.style.fontSize = '200%' })
+  const selector = await page.getByRole('radiogroup', { name: 'Quick appearance' }).boundingBox()
+  const settings = await page.getByRole('button', { name: 'Settings' }).boundingBox()
+  expect(selector && settings && (
+    selector.x + selector.width <= settings.x
+    || settings.x + settings.width <= selector.x
+    || selector.y + selector.height <= settings.y
+    || settings.y + settings.height <= selector.y
+  )).toBe(true)
 })
