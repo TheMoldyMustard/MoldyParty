@@ -28,6 +28,7 @@ export default function RouteFocusAndAnnouncement() {
     const heading = document.querySelector<HTMLElement>('main h1')
     if (heading) {
       heading.tabIndex = -1
+      heading.dataset.routeFocusTarget = ''
       heading.focus()
     }
   }, [label, pathname])

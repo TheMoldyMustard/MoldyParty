@@ -64,6 +64,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   outline: 3px solid var(--focus);
   outline-offset: 3px;
 }
+[data-route-focus-target]:focus { outline: none; }
 .theme-root { min-height: 100dvh; color: var(--text); }
 .theme-root input:not([type="checkbox"]):not([type="radio"]),
 .theme-root select,
