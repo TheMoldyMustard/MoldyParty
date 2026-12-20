@@ -7,6 +7,7 @@ import { gameStore } from './store/gameStore'
 import { categoryBombStore } from './store/categoryBombStore'
 import { appStore } from './store/appStore'
 import { charadesStore } from './store/charadesStore'
+import { preferencesStore } from './store/preferencesStore'
 
 const setup = {
   playerNames: ['Alex', 'Blair', 'Casey'],
@@ -47,6 +48,7 @@ describe('MoldyParty app shell', () => {
       pendingSessionName: null,
       lobbyIntent: 'default',
     })
+    preferencesStore.setState({ appearance: 'light' })
   })
 
   it('uses the light theme contract', () => {
@@ -57,6 +59,69 @@ describe('MoldyParty app shell', () => {
     expect(screen.getByRole('button', { name: 'Open Forehead Charades' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Open Category Bomb' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Open Name Roulette' })).toBeInTheDocument()
+  })
+
+  it('mirrors the selected appearance on the app shell', () => {
+    preferencesStore.setState({ appearance: 'dark' })
+
+    render(<App />)
+
+    expect(screen.getByTestId('theme-root')).toHaveAttribute('data-theme', 'dark')
+  })
+
+  it('offers synchronized Light, Coquette, and Dark appearance controls', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+
+    const quickSelector = screen.getByRole('radiogroup', { name: 'Quick appearance' })
+    expect(within(quickSelector).getAllByRole('radio').map((radio) => radio.getAttribute('aria-label'))).toEqual([
+      'Light',
+      'Coquette',
+      'Dark',
+    ])
+
+    await user.click(within(quickSelector).getByRole('radio', { name: 'Coquette' }))
+    expect(screen.getByTestId('theme-root')).toHaveAttribute('data-theme', 'coquette')
+
+    await user.click(screen.getByRole('button', { name: 'Settings' }))
+    const dialog = screen.getByRole('dialog', { name: 'Settings' })
+    const fullSelector = within(dialog).getByRole('radiogroup', { name: 'Appearance' })
+    expect(within(fullSelector).getByRole('radio', { name: 'Coquette' })).toBeChecked()
+
+    await user.click(within(fullSelector).getByRole('radio', { name: 'Dark' }))
+    expect(screen.getByTestId('theme-root')).toHaveAttribute('data-theme', 'dark')
+    expect(within(quickSelector).getByRole('radio', { name: 'Dark' })).toBeChecked()
+  })
+
+  it('opens Settings as a modal, closes it with Escape, and restores trigger focus', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    const trigger = screen.getByRole('button', { name: 'Settings' })
+
+    await user.click(trigger)
+
+    const dialog = screen.getByRole('dialog', { name: 'Settings' })
+    expect(within(dialog).getByRole('button', { name: 'Close settings' })).toHaveFocus()
+    expect(screen.getByRole('main').querySelector('.brand-lockup')).toHaveProperty('inert', true)
+
+    await user.keyboard('{Escape}')
+
+    expect(screen.queryByRole('dialog', { name: 'Settings' })).not.toBeInTheDocument()
+    expect(trigger).toHaveFocus()
+    expect(screen.getByRole('main').querySelector('.brand-lockup')).toHaveProperty('inert', false)
+  })
+
+  it('supports arrow-key navigation across the three-way appearance switch', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    const quickSelector = screen.getByRole('radiogroup', { name: 'Quick appearance' })
+    const light = within(quickSelector).getByRole('radio', { name: 'Light' })
+
+    light.focus()
+    await user.keyboard('{ArrowRight}')
+
+    expect(within(quickSelector).getByRole('radio', { name: 'Coquette' })).toBeChecked()
+    expect(screen.getByTestId('theme-root')).toHaveAttribute('data-theme', 'coquette')
   })
 
   it('introduces MoldyParty as a home for offline party games', () => {
