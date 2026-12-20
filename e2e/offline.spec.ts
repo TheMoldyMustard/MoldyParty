@@ -1,5 +1,19 @@
 import { expect, test } from '@playwright/test'
 
+test('a selected appearance survives an offline reload', async ({ page, context }) => {
+  await page.goto('/')
+  await page.getByRole('radiogroup', { name: 'Quick appearance' }).getByRole('radio', { name: 'Coquette' }).click()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'coquette')
+  await page.evaluate(async () => { await navigator.serviceWorker.ready })
+  await page.reload()
+  await context.setOffline(true)
+  await page.reload()
+
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'coquette')
+  await expect(page.getByTestId('theme-root')).toHaveAttribute('data-theme', 'coquette')
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#d7659b')
+})
+
 test('a saved custom pack remains available after an offline reload', async ({ page, context }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'Open Impostor' }).click()

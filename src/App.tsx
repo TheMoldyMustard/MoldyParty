@@ -29,6 +29,9 @@ import { Link, MemoryRouter, Route, Routes, useInRouterContext, useLocation, use
 import { gameRoutes, routes } from './routing/routes'
 import PersistHydrationGate, { type HydratableStore } from './routing/PersistHydrationGate'
 import RouteFocusAndAnnouncement from './routing/RouteFocusAndAnnouncement'
+import { usePreferencesStore } from './store/preferencesStore'
+import AppearanceSelector from './components/AppearanceSelector'
+import SettingsPanel from './components/SettingsPanel'
 
 type CategoryBombDraft = CategoryBombSetupDraft
 
@@ -72,6 +75,11 @@ function HomeScreen({ onOpenGame }: { onOpenGame: (gameId: HomeGameId) => void }
   const cardRefs = useRef<Array<HTMLElement | null>>([])
   const navigationTargetRef = useRef(0)
   const programmaticScrollRef = useRef(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const settingsTriggerRef = useRef<HTMLButtonElement>(null)
+  const appearance = usePreferencesStore((state) => state.appearance)
+  const setAppearance = usePreferencesStore((state) => state.setAppearance)
+  const closeSettings = useCallback(() => setSettingsOpen(false), [])
 
   const moveTo = (requestedIndex: number) => {
     const nextIndex = Math.max(0, Math.min(homeGames.length - 1, requestedIndex))
@@ -113,6 +121,13 @@ function HomeScreen({ onOpenGame }: { onOpenGame: (gameId: HomeGameId) => void }
   }
 
   return <main className="app-shell app-shell--home">
+    <div className="home-utilities">
+      <AppearanceSelector value={appearance} onChange={setAppearance} variant="compact" label="Quick appearance" name="quick-appearance" />
+      <button ref={settingsTriggerRef} className="settings-trigger" type="button" onClick={() => setSettingsOpen(true)}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Zm8 3.5-2.1-1.2.1-2.4-2.4-2.4-2.4.1L12 4 10.8 6.1 8.4 6 6 8.4l.1 2.4L4 12l2.1 1.2L6 15.6 8.4 18l2.4-.1L12 20l1.2-2.1 2.4.1 2.4-2.4-.1-2.4L20 12Z" /></svg>
+        <span>Settings</span>
+      </button>
+    </div>
     <header className="brand-lockup">
       <div className="brand-lockup__name">
         <span className="moldy-mascot" aria-hidden="true"><i /><i /><b /></span>
@@ -155,6 +170,7 @@ function HomeScreen({ onOpenGame }: { onOpenGame: (gameId: HomeGameId) => void }
     </section>
 
     <footer>Built for pass-the-device parties</footer>
+    <SettingsPanel open={settingsOpen} onClose={closeSettings} returnFocusRef={settingsTriggerRef} />
   </main>
 }
 
@@ -477,7 +493,8 @@ function AppContent({ impostorAudioController }: AppProps) {
 }
 
 function AppShell({ impostorAudioController, hydrationStores = routingStores }: AppProps) {
-  return <div className="theme-root" data-testid="theme-root" data-theme="light">
+  const appearance = usePreferencesStore((state) => state.appearance)
+  return <div className="theme-root" data-testid="theme-root" data-theme={appearance}>
     <PersistHydrationGate stores={hydrationStores}>
       <RouteFocusAndAnnouncement />
       <AppContent impostorAudioController={impostorAudioController} />
