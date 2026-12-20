@@ -25,6 +25,15 @@ for (const [path, heading] of [
   })
 }
 
+test('direct navigation focuses the route heading without a selection-like outline', async ({ page }) => {
+  await page.goto('/impostor/sessions')
+
+  const heading = page.getByRole('heading', { name: 'Impostor sessions' })
+  await expect(heading).toBeFocused()
+  await expect(heading).toHaveAttribute('data-route-focus-target', '')
+  await expect(heading).toHaveCSS('outline-style', 'none')
+})
+
 test('in-app navigation participates in browser Back and Forward history', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'Open Impostor' }).click()

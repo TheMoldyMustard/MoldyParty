@@ -11,7 +11,9 @@ describe('RouteFocusAndAnnouncement', () => {
     </MemoryRouter>)
 
     expect(document.title).toBe('Name Roulette · MoldyParty')
-    expect(screen.getByRole('heading', { name: 'Name Roulette' })).toHaveFocus()
+    const heading = screen.getByRole('heading', { name: 'Name Roulette' })
+    expect(heading).toHaveFocus()
+    expect(heading).toHaveAttribute('data-route-focus-target')
     expect(screen.getByText('Name Roulette page')).toHaveAttribute('aria-live', 'polite')
   })
 })
