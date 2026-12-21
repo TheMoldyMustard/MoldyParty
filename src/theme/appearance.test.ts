@@ -52,8 +52,8 @@ describe('appearance document integration', () => {
 
   it.each([
     ['light', 'light', '#efbd18'],
-    ['coquette', 'light', '#d7659b'],
-    ['dark', 'dark', '#211827'],
+    ['coquette', 'light', '#e02748'],
+    ['dark', 'dark', '#211b19'],
   ] as const)('applies %s to the document and browser theme color', (mode, colorScheme, themeColor) => {
     const meta = document.createElement('meta')
     meta.name = 'theme-color'

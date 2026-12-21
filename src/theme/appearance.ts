@@ -8,8 +8,8 @@ export const DEFAULT_APPEARANCE: AppearanceMode = 'light'
 
 export const APPEARANCE_THEME_COLORS: Record<AppearanceMode, string> = {
   light: '#efbd18',
-  coquette: '#d7659b',
-  dark: '#211827',
+  coquette: '#e02748',
+  dark: '#211b19',
 }
 
 export function isAppearanceMode(value: unknown): value is AppearanceMode {

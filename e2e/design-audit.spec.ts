@@ -19,21 +19,26 @@ test('appearance controls apply and persist Coquette and Dark palettes', async (
   await quickAppearance.getByRole('radio', { name: 'Coquette' }).click()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'coquette')
   await expect(page.getByTestId('theme-root')).toHaveAttribute('data-theme', 'coquette')
-  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#d7659b')
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#e02748')
   expect(await page.evaluate(() => {
     const style = getComputedStyle(document.documentElement)
-    return [style.getPropertyValue('--page-bg').trim(), style.getPropertyValue('--text').trim(), style.getPropertyValue('--brand').trim()]
-  })).toEqual(['#fff0f6', '#3d2432', '#d7659b'])
+    return ['--page-bg', '--surface', '--surface-raised', '--text', '--text-muted', '--heading', '--brand', '--border']
+      .map((property) => style.getPropertyValue(property).trim())
+  })).toEqual(['#ffeef2', '#fff9fa', '#fffdf8', '#3e252b', '#79515a', '#d51f3f', '#e02748', '#c64a61'])
 
   await page.getByRole('button', { name: 'Settings' }).click()
   const settings = page.getByRole('dialog', { name: 'Settings' })
   await settings.getByRole('radio', { name: 'Dark' }).click()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
-  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#211827')
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#211b19')
   expect(await page.evaluate(() => {
     const style = getComputedStyle(document.documentElement)
-    return [style.getPropertyValue('--page-bg').trim(), style.getPropertyValue('--text').trim(), style.getPropertyValue('--brand').trim(), style.colorScheme]
-  })).toEqual(['#17121d', '#f7edf4', '#f2a8cc', 'dark'])
+    return [
+      ...['--page-bg', '--surface', '--surface-raised', '--text', '--text-muted', '--heading', '--brand', '--border']
+        .map((property) => style.getPropertyValue(property).trim()),
+      style.colorScheme,
+    ]
+  })).toEqual(['#211b19', '#2d2622', '#372f2a', '#eee4d9', '#b9aba1', '#e2ae8c', '#dca684', '#77645a', 'dark'])
 
   await page.addInitScript(() => {
     const state = window as typeof window & { __firstAppearance?: { html?: string; root?: string } }

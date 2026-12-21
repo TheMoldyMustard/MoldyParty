@@ -12,6 +12,7 @@
   --surface-raised: #ffffff;
   --text: #2b271d;
   --text-muted: #746a54;
+  --heading: var(--text);
   --brand: #efbd18;
   --brand-soft: #fff0a8;
   --border: #5b513d;
@@ -81,15 +82,16 @@
 
 :root[data-theme="coquette"] {
   color-scheme: light;
-  --page-bg: #fff0f6;
-  --surface: #fffafd;
-  --surface-raised: #ffffff;
-  --text: #3d2432;
-  --text-muted: #755565;
-  --brand: #d7659b;
-  --brand-soft: #f8d6e6;
-  --border: #735466;
-  --focus: #6d3db8;
+  --page-bg: #ffeef2;
+  --surface: #fff9fa;
+  --surface-raised: #fffdf8;
+  --text: #3e252b;
+  --text-muted: #79515a;
+  --heading: #d51f3f;
+  --brand: #e02748;
+  --brand-soft: #ffd4de;
+  --border: #c64a61;
+  --focus: #7d1932;
   --danger: #b53450;
   --danger-strong: #742033;
   --danger-text: #8b243d;
@@ -99,10 +101,10 @@
   --success-text: #285d3c;
   --success-soft: #e5f6ea;
   --info: #5553a4;
-  --link: #873357;
+  --link: #b91534;
   --warning-border: #966516;
   --warning-text: #67450f;
-  --brand-foreground: #2b1822;
+  --brand-foreground: #ffffff;
   --danger-foreground: #ffffff;
   --game-control-foreground: #2b1822;
   --foul-foreground: #ffffff;
@@ -152,15 +154,16 @@
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --page-bg: #17121d;
-  --surface: #241b2a;
-  --surface-raised: #302438;
-  --text: #f7edf4;
-  --text-muted: #c9b7c5;
-  --brand: #f2a8cc;
-  --brand-soft: #4d2d40;
-  --border: #baa6b5;
-  --focus: #a9c7ff;
+  --page-bg: #211b19;
+  --surface: #2d2622;
+  --surface-raised: #372f2a;
+  --text: #eee4d9;
+  --text-muted: #b9aba1;
+  --heading: #e2ae8c;
+  --brand: #dca684;
+  --brand-soft: #4a382e;
+  --border: #77645a;
+  --focus: #e3bf90;
   --danger: #ff8492;
   --danger-strong: #ffb3bd;
   --danger-text: #ffc0c8;
@@ -170,10 +173,10 @@
   --success-text: #b9e9c5;
   --success-soft: #213b2a;
   --info: #8fc8ff;
-  --link: #ffd285;
+  --link: #e2ae8c;
   --warning-border: #d9ae58;
   --warning-text: #f7d99b;
-  --brand-foreground: #211827;
+  --brand-foreground: #271d18;
   --danger-foreground: #211827;
   --game-control-foreground: #211827;
   --foul-foreground: #ffffff;
@@ -297,6 +300,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   text-transform: uppercase;
 }
 h1, h2, p { margin: 0; }
+h1, h2 { color: var(--heading); }
 h1 { font-size: clamp(3rem, 12vw, 6.5rem); line-height: .9; letter-spacing: -.07em; }
 .brand-lockup p { margin-top: .65rem; color: var(--text-muted); font-size: clamp(1rem, 3vw, 1.2rem); }
 
