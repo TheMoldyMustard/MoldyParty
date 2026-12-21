@@ -55,6 +55,44 @@ test('appearance controls apply and persist Coquette and Dark palettes', async (
   expect(await page.evaluate(() => (window as typeof window & { __firstAppearance?: unknown }).__firstAppearance)).toEqual({ html: 'dark', root: 'dark' })
 })
 
+test('Coquette and Dark home cards use the approved visual treatment', async ({ page }) => {
+  await page.goto('/')
+  const selector = page.getByRole('radiogroup', { name: 'Quick appearance' })
+  const card = page.locator('.game-card').first()
+
+  for (const expected of [
+    {
+      mode: 'Coquette',
+      card: {
+        borderTopWidth: '2px',
+        borderTopColor: 'rgb(198, 74, 97)',
+        boxShadow: 'rgb(237, 178, 188) 3px 4px 0px 0px',
+      },
+      artBackground: 'rgb(169, 214, 101)',
+    },
+    {
+      mode: 'Dark',
+      card: {
+        borderTopWidth: '2px',
+        borderTopColor: 'rgb(119, 100, 90)',
+        boxShadow: 'rgba(0, 0, 0, 0.2) 0px 4px 10px 0px',
+      },
+      artBackground: 'rgb(146, 169, 108)',
+    },
+  ] as const) {
+    await selector.getByRole('radio', { name: expected.mode }).click()
+    expect(await card.evaluate((element) => {
+      const style = getComputedStyle(element)
+      return {
+        borderTopWidth: style.borderTopWidth,
+        borderTopColor: style.borderTopColor,
+        boxShadow: style.boxShadow,
+      }
+    })).toEqual(expected.card)
+    await expect(card.locator('.game-card__art')).toHaveCSS('background-color', expected.artBackground)
+  }
+})
+
 test('title appearance controls keep accessible touch targets at mobile width', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 720 })
   await page.goto('/')

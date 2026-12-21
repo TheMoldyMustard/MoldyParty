@@ -11,7 +11,7 @@ test('a selected appearance survives an offline reload', async ({ page, context 
 
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'coquette')
   await expect(page.getByTestId('theme-root')).toHaveAttribute('data-theme', 'coquette')
-  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#d7659b')
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#e02748')
 })
 
 test('a saved custom pack remains available after an offline reload', async ({ page, context }) => {
