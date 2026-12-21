@@ -19,21 +19,26 @@ test('appearance controls apply and persist Coquette and Dark palettes', async (
   await quickAppearance.getByRole('radio', { name: 'Coquette' }).click()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'coquette')
   await expect(page.getByTestId('theme-root')).toHaveAttribute('data-theme', 'coquette')
-  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#d7659b')
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#e02748')
   expect(await page.evaluate(() => {
     const style = getComputedStyle(document.documentElement)
-    return [style.getPropertyValue('--page-bg').trim(), style.getPropertyValue('--text').trim(), style.getPropertyValue('--brand').trim()]
-  })).toEqual(['#fff0f6', '#3d2432', '#d7659b'])
+    return ['--page-bg', '--surface', '--surface-raised', '--text', '--text-muted', '--heading', '--brand', '--border']
+      .map((property) => style.getPropertyValue(property).trim())
+  })).toEqual(['#ffeef2', '#fff9fa', '#fffdf8', '#3e252b', '#79515a', '#d51f3f', '#e02748', '#c64a61'])
 
   await page.getByRole('button', { name: 'Settings' }).click()
   const settings = page.getByRole('dialog', { name: 'Settings' })
   await settings.getByRole('radio', { name: 'Dark' }).click()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
-  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#211827')
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#211b19')
   expect(await page.evaluate(() => {
     const style = getComputedStyle(document.documentElement)
-    return [style.getPropertyValue('--page-bg').trim(), style.getPropertyValue('--text').trim(), style.getPropertyValue('--brand').trim(), style.colorScheme]
-  })).toEqual(['#17121d', '#f7edf4', '#f2a8cc', 'dark'])
+    return [
+      ...['--page-bg', '--surface', '--surface-raised', '--text', '--text-muted', '--heading', '--brand', '--border']
+        .map((property) => style.getPropertyValue(property).trim()),
+      style.colorScheme,
+    ]
+  })).toEqual(['#211b19', '#2d2622', '#372f2a', '#eee4d9', '#b9aba1', '#e2ae8c', '#dca684', '#77645a', 'dark'])
 
   await page.addInitScript(() => {
     const state = window as typeof window & { __firstAppearance?: { html?: string; root?: string } }
@@ -48,6 +53,44 @@ test('appearance controls apply and persist Coquette and Dark palettes', async (
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
   await expect(page.getByTestId('theme-root')).toHaveAttribute('data-theme', 'dark')
   expect(await page.evaluate(() => (window as typeof window & { __firstAppearance?: unknown }).__firstAppearance)).toEqual({ html: 'dark', root: 'dark' })
+})
+
+test('Coquette and Dark home cards use the approved visual treatment', async ({ page }) => {
+  await page.goto('/')
+  const selector = page.getByRole('radiogroup', { name: 'Quick appearance' })
+  const card = page.locator('.game-card').first()
+
+  for (const expected of [
+    {
+      mode: 'Coquette',
+      card: {
+        borderTopWidth: '2px',
+        borderTopColor: 'rgb(198, 74, 97)',
+        boxShadow: 'rgb(237, 178, 188) 3px 4px 0px 0px',
+      },
+      artBackground: 'rgb(169, 214, 101)',
+    },
+    {
+      mode: 'Dark',
+      card: {
+        borderTopWidth: '2px',
+        borderTopColor: 'rgb(119, 100, 90)',
+        boxShadow: 'rgba(0, 0, 0, 0.2) 0px 4px 10px 0px',
+      },
+      artBackground: 'rgb(146, 169, 108)',
+    },
+  ] as const) {
+    await selector.getByRole('radio', { name: expected.mode }).click()
+    expect(await card.evaluate((element) => {
+      const style = getComputedStyle(element)
+      return {
+        borderTopWidth: style.borderTopWidth,
+        borderTopColor: style.borderTopColor,
+        boxShadow: style.boxShadow,
+      }
+    })).toEqual(expected.card)
+    await expect(card.locator('.game-card__art')).toHaveCSS('background-color', expected.artBackground)
+  }
 })
 
 test('title appearance controls keep accessible touch targets at mobile width', async ({ page }) => {
