@@ -1,3 +1,5 @@
+import { safeBrowserStorage } from '../../store/safeStorage'
+
 export interface HistoryStorage {
   getItem(key: string): string | null
   setItem(key: string, value: string): void
@@ -26,7 +28,7 @@ function normalizeWord(word: string): string {
 }
 
 export function createNoRepeatHistory(
-  storage: HistoryStorage = localStorage,
+  storage: HistoryStorage = safeBrowserStorage,
   maxPerPack = 500,
 ): NoRepeatHistory {
   function read(): StoredHistory {

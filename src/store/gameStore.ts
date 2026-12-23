@@ -1,6 +1,7 @@
 import { useStore } from 'zustand'
 import { createStore } from 'zustand/vanilla'
 import { createJSONStorage, persist } from 'zustand/middleware'
+import { safeBrowserStorage } from './safeStorage'
 import type { StateStorage } from 'zustand/middleware'
 import { advanceRoleReveal, createRound, recordOutlierGuess, recordVote, startVoting, validateSetup } from '../domain/game'
 import { calculateRoundStats, emptyPlayerStats } from '../domain/sessionStats'
@@ -362,7 +363,7 @@ function finishRound(state: GameStoreState, game: GameState, now: number) {
 export function createGameStore(
   storageName = 'moldyparty-game',
   random: () => number = Math.random,
-  storage: StateStorage = localStorage,
+  storage: StateStorage = safeBrowserStorage,
   clock: () => number = Date.now,
   idFactory: () => string = () => crypto.randomUUID(),
 ) {

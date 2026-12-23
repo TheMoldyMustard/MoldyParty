@@ -1,6 +1,7 @@
 import { useStore } from 'zustand'
 import { createStore } from 'zustand/vanilla'
 import { persist, type StateStorage } from 'zustand/middleware'
+import { safeBrowserStorage } from './safeStorage'
 import {
   acceptCategoryBombAnswer,
   armCategoryBombRound,
@@ -390,7 +391,7 @@ function withCurrentRound(state: CategoryBombStoreState, round: CategoryBombRoun
 export function createCategoryBombStore(
   storageName = 'moldyparty-category-bomb',
   random: () => number = Math.random,
-  storage: StateStorage = localStorage,
+  storage: StateStorage = safeBrowserStorage,
   clock: () => number = Date.now,
   prompts: CategoryBombPrompt[] = categoryBombPrompts,
   idFactory: () => string = () => globalThis.crypto?.randomUUID?.() ?? `category-session-${clock()}-${Math.floor(random() * 1_000_000)}`,

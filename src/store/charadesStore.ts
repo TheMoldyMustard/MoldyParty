@@ -1,6 +1,7 @@
 import { useStore } from 'zustand'
 import { createStore } from 'zustand/vanilla'
 import { persist, type StateStorage } from 'zustand/middleware'
+import { safeBrowserStorage } from './safeStorage'
 import type { CharadesCategory, WordItem } from '../domain/types'
 import {
   advanceFromSummary as advanceDomain,
@@ -266,7 +267,7 @@ function withCurrentGame(state: CharadesStoreState, game: CharadesSession | null
 export function createCharadesStore(
   storageName = 'moldyparty-charades',
   random: () => number = Math.random,
-  storage: StateStorage = localStorage,
+  storage: StateStorage = safeBrowserStorage,
   clock: () => number = Date.now,
   history: NoRepeatHistory = noRepeatHistory,
   idFactory: () => string = () => globalThis.crypto?.randomUUID?.() ?? `charades-session-${clock()}-${Math.floor(random() * 1_000_000)}`,
