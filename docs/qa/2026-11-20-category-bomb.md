@@ -2,12 +2,12 @@
 
 ## Automated release evidence
 
-- Vitest: 45 files / 447 tests passed.
+- Vitest: 45 files / 455 tests passed.
 - ESLint: passed without warnings.
 - TypeScript + production PWA build: passed.
-- Playwright: 20 focused desktop and Pixel 7 Chromium checks cover 2-, 4-, 8-, and 12-player Radial play; 13- and 50-player Name-only play; hidden expiry; number/circular timer display; replay; guaranteed Category Shuffle; session statistics; and maximum-length names.
-- Category Shuffle unit/component coverage verifies Off consumes no extra random draw, Chance boundaries and draw order, Every pass selection, the two-category setup invariant, v4-to-v5 persisted recovery, distinct-category statistics, draft restoration, and accessible category-change announcements.
-- Responsive geometry assertions cover 390×844 portrait and 667×375 landscape. They verify that twelve 24-character tags do not overlap one another or the category, bomb, or Foul controls; that all controls remain inside the viewport; and that the arrow extends visibly beyond the center bomb.
+- Playwright: 22 focused desktop and Pixel 7 Chromium checks cover 2-, 4-, 8-, and 12-player Radial play; 13- and 50-player Name-only play; hidden expiry; number/circular timer display; replay; guaranteed Category Shuffle; session statistics; maximum-length names; and 80-character shuffled categories in portrait and landscape. The combined Category Bomb and offline suites passed 28 checks, including changing a category before an offline reload, restoring it, and changing again after recovery.
+- Category Shuffle unit/component coverage verifies Off consumes no extra random draw; 1% and 99% Chance boundaries; bonus → Chaos player → trigger → category draw order; rejected actions consuming no randomness; Every pass selection; strict submitted-pool and two-category invariants; isolated malformed-session hydration; v4-to-v5 and impossible-round recovery; returned-category statistics; library-navigation draft restoration; and a stable, pre-mounted category-change live region.
+- Responsive geometry assertions cover 390×844 portrait and 667×375 landscape. They verify that twelve 24-character tags and 80-character shuffled category labels remain visible without covering the category, bomb, timer, Abort, or Foul controls in both Radial and Name-only play; that all controls remain inside the viewport; and that the arrow extends visibly beyond the center bomb.
 - The responsive Playwright journey captures `category-bomb-390x844.png`, `category-bomb-667x375.png`, and `category-bomb-name-only-667x375.png` in its test output. These were inspected on 2026-11-20; the controls were reachable and the long-name layouts were readable without overlap.
 
 ## Physical-device release matrix

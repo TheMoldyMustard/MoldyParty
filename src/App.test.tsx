@@ -202,6 +202,9 @@ describe('MoldyParty app shell', () => {
     await user.type(screen.getByLabelText('Session name'), 'Library Crew')
     await user.click(screen.getByRole('button', { name: 'Set up session' }))
     await user.type(screen.getByLabelText('Player 1 name'), 'Alex')
+    await user.click(screen.getByRole('radio', { name: /Sometimes change after a valid answer/i }))
+    await user.clear(screen.getByLabelText('Change chance (%)'))
+    await user.type(screen.getByLabelText('Change chance (%)'), '37')
 
     await user.click(screen.getByRole('button', { name: 'Manage category library' }))
     expect(screen.getByRole('heading', { name: 'Category library' })).toBeInTheDocument()
@@ -211,6 +214,8 @@ describe('MoldyParty app shell', () => {
     await user.click(screen.getByRole('button', { name: '← Back to setup' }))
 
     expect(screen.getByLabelText('Player 1 name')).toHaveValue('Alex')
+    expect(screen.getByRole('radio', { name: /Sometimes change after a valid answer/i })).toBeChecked()
+    expect(screen.getByLabelText('Change chance (%)')).toHaveValue(37)
     expect(await screen.findByRole('checkbox', { name: 'Things unique to this test' })).toBeChecked()
   })
 

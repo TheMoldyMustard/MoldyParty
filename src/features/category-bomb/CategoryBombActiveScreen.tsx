@@ -89,8 +89,8 @@ export default function CategoryBombActiveScreen({ round, devices, onExit }: Cat
   const arrowAngle = getCategoryBombArrowAngle(round)
   return <main className={`category-bomb-active category-bomb-active--${round.displayMode}`} data-surface="active-table" data-mode={round.displayMode}>
     <AbortGameDialog onConfirm={onExit} triggerClassName="text-button category-bomb-active__exit" />
-    <div className={`category-bomb-active__category${round.settings.categoryChangeMode === 'off' ? '' : ' category-bomb-active__category--shuffle'}`} data-surface="category-token" data-category-id={round.categoryId} key={round.categoryId}><span>Category</span><strong>{round.categoryLabel}</strong></div>
-    {categoryAnnouncement && <div className="sr-only" role="status" aria-label="Category change">{categoryAnnouncement}</div>}
+    <div className={`category-bomb-active__category${categoryAnnouncement ? ' category-bomb-active__category--shuffle' : ''}`} data-surface="category-token" data-category-id={round.categoryId} key={round.categoryId}><span>Category</span><strong>{round.categoryLabel}</strong></div>
+    {round.settings.categoryChangeMode !== 'off' && <div className="sr-only" role="status" aria-label="Category change">{categoryAnnouncement}</div>}
     <CategoryBombTimer display={round.settings.timerDisplay} deadlineMs={round.deadlineMs} startedAtMs={round.startedAtMs} now={now} />
 
     {round.displayMode === 'radial' ? <div className="category-bomb-board category-bomb-board--active" data-surface="tabletop-board">

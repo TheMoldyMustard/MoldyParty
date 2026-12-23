@@ -72,6 +72,24 @@ describe('Category Bomb session statistics', () => {
     })
   })
 
+  it('counts a category revisited within one bomb only once and credits it when it is terminal', () => {
+    let round = createCategoryBombRound({
+      turnPolicy: 'fair-cycle', passTimeBonusEnabled: false, passTimeBonusMinMs: 500, passTimeBonusMaxMs: 3_000,
+      timerDisplay: 'hidden', fuseMinSeconds: 60, fuseMaxSeconds: 120, categoryChangeMode: 'always', categoryChangeChancePercent: 50,
+      players: [{ id: 'alex', name: 'Alex', seat: null }, { id: 'blair', name: 'Blair', seat: null }],
+    }, [{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }], () => 0)
+    round = armCategoryBombRound(round, () => 0, 1_000)
+    round = acceptCategoryBombAnswer(round, round.actionToken, 1_100, () => 0, [{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }])
+    round = acceptCategoryBombAnswer(round, round.actionToken, 1_200, () => 0, [{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }])
+    round = callCategoryBombFoul(round, round.actionToken, 1_300)
+
+    expect(round.categoryHistory.map((category) => category.id)).toEqual(['a', 'b', 'a'])
+    expect(calculateCategoryBombRoundStats(round)?.categoryDeltas).toEqual({
+      a: { label: 'A', bombsPlayed: 1, explosions: 1 },
+      b: { label: 'B', bombsPlayed: 1, explosions: 0 },
+    })
+  })
+
   it('rejects unfinished and already-recorded rounds', () => {
     const round = createCategoryBombRound({
       turnPolicy: 'fair-cycle',

@@ -79,4 +79,3 @@ Optional evidence-backed enhancements:
 - The statistics meaning is a product decision. This plan preserves truthful distinct-bomb exposure plus terminal explosions; an alternative is to track answers per category, which would require replacing `acceptedAnswerPlayerIds` with answer records and expands scope.
 - The visual treatment and timing need responsive review on the radial board, especially with long custom category labels. No gameplay delay is planned.
 - Analysis covered Category Bomb domain, store/persistence and migrations, category library snapshot, app drafts/routes, setup/pre-round/active/result UI, session statistics, unit/component/E2E consumers, and current QA documentation. Dependencies, generated output, unrelated games, and physical-device runtime behavior were excluded. A final focused search of settings, round, category identity, answer, statistics, draft, and pool consumers found no additional dependency within the inspected scope.
-

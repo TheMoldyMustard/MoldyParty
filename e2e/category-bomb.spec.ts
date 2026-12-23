@@ -124,6 +124,63 @@ test('Category Shuffle can guarantee a different category after every valid pass
   await expect(page.getByRole('status', { name: 'Category change' })).toContainText('Category changed to')
 })
 
+test('long shuffled category labels stay visible in radial and name-only portrait and landscape', async ({ page }) => {
+  test.setTimeout(60_000)
+  const firstLabel = 'Things that people unexpectedly discover while reorganizing a very crowded attic'
+  const secondLabel = 'Items someone might carefully pack for an unusually long trip around the world'
+  await openCategoryBomb(page, ['Alex', 'Blair', 'Casey'])
+  await page.getByRole('button', { name: 'Manage category library' }).click()
+  for (const label of [firstLabel, secondLabel]) {
+    await page.getByLabel('New category').fill(label)
+    await page.getByRole('button', { name: 'Add category' }).click()
+    await expect(page.getByRole('checkbox', { name: label })).toBeChecked()
+  }
+  const builtInLabels = await page.locator('[data-surface="category-card"]').filter({ hasText: 'Built in' }).getByRole('checkbox').evaluateAll((checkboxes) => checkboxes.map((checkbox) => checkbox.getAttribute('aria-label')!))
+  for (const label of builtInLabels) {
+    await page.getByRole('checkbox', { name: label, exact: true }).click()
+    await expect(page.getByRole('checkbox', { name: label, exact: true })).not.toBeChecked()
+  }
+  await page.getByRole('button', { name: '← Back to setup' }).click()
+  await page.getByRole('radio', { name: /Give every next player a new category/i }).check()
+  await page.getByRole('button', { name: 'Arrange players' }).click()
+  await armBomb(page)
+  const categoryLabel = page.locator('.category-bomb-active__category strong')
+  if (![firstLabel, secondLabel].includes((await categoryLabel.textContent()) ?? '')) {
+    await page.getByRole('button', { name: /Accept .* answer and pass/ }).click()
+  }
+
+  for (const viewport of [{ width: 390, height: 844 }, { width: 667, height: 375 }]) {
+    await page.setViewportSize(viewport)
+    await expect(categoryLabel).toHaveText(new RegExp(`${firstLabel}|${secondLabel}`))
+    await expect(categoryLabel).toBeInViewport()
+    await expectBoxesNotToOverlap(page, '.category-bomb-active__category strong, .category-bomb-active__exit, .category-bomb-timer, .category-bomb-button, .category-bomb-foul')
+  }
+  await page.getByRole('button', { name: /Accept .* answer and pass/ }).click()
+  await expect(page.locator('.category-bomb-active__category strong')).toHaveText(new RegExp(`${firstLabel}|${secondLabel}`))
+
+  await page.getByRole('button', { name: 'Abort game' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Abort game' }).click()
+  await page.getByRole('button', { name: 'Create new session' }).click()
+  await page.getByLabel('Session name').fill('Large Bomb Crew')
+  await page.getByRole('button', { name: 'Set up session' }).click()
+  for (let index = 3; index < 13; index += 1) await page.getByRole('button', { name: 'Add player' }).click()
+  for (let index = 0; index < 13; index += 1) await page.getByLabel(`Player ${index + 1} name`).fill(`Player ${index + 1}`)
+  await page.getByRole('checkbox', { name: /Sound/ }).uncheck()
+  await page.getByRole('checkbox', { name: /Haptics/ }).uncheck()
+  await page.getByRole('radio', { name: /Give every next player a new category/i }).check()
+  await page.getByRole('button', { name: 'Start large-group game' }).click()
+  await armBomb(page)
+  if (![firstLabel, secondLabel].includes((await categoryLabel.textContent()) ?? '')) {
+    await page.getByRole('button', { name: /Accept .* answer and pass/ }).click()
+  }
+  for (const viewport of [{ width: 390, height: 844 }, { width: 667, height: 375 }]) {
+    await page.setViewportSize(viewport)
+    await expect(page.locator('.category-bomb-active__category strong')).toHaveText(new RegExp(`${firstLabel}|${secondLabel}`))
+    await expect(page.locator('.category-bomb-active__category strong')).toBeInViewport()
+    await expectBoxesNotToOverlap(page, '.category-bomb-active__category strong, .category-bomb-active__exit, .category-bomb-timer, .category-bomb-button, .category-bomb-foul')
+  }
+})
+
 test('13-player game shows only the current name and no arrow board', async ({ page }) => {
   const names = Array.from({ length: 13 }, (_, index) => `Player ${index + 1}`)
   await openCategoryBomb(page, names)
@@ -167,7 +224,7 @@ test('twelve maximum-length names remain separated in portrait and landscape', a
     await expect(page.locator('.category-bomb-active__category span')).toBeInViewport()
     await expect(page.locator('.category-bomb-active__category strong')).toBeInViewport()
     await expectBoxesNotToOverlap(page, '[data-testid="category-bomb-active-seat"]')
-    await expectBoxesNotToOverlap(page, '[data-testid="category-bomb-active-seat"], .category-bomb-button, .category-bomb-foul, .category-bomb-active__category, .category-bomb-timer')
+    await expectBoxesNotToOverlap(page, '[data-testid="category-bomb-active-seat"], .category-bomb-button, .category-bomb-foul, .category-bomb-active__category strong, .category-bomb-timer')
     const controlsFit = await page.locator('.category-bomb-active').evaluate((root) => {
       const viewportWidth = window.innerWidth
       const viewportHeight = window.innerHeight

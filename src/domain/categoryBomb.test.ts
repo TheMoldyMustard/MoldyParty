@@ -227,6 +227,46 @@ describe('Category Bomb timer and turn policies', () => {
     expect(random).toHaveBeenCalledTimes(1)
   })
 
+  it.each([
+    { chance: 1, hit: 0.0099, miss: 0.01 },
+    { chance: 99, hit: 0.9899, miss: 0.99 },
+  ])('uses an exclusive upper boundary for a $chance% Category Shuffle chance', ({ chance, hit, miss }) => {
+    const prepared = createCategoryBombRound({ ...settings(3), categoryChangeMode: 'chance', categoryChangeChancePercent: chance }, categoryBombPrompts, () => 0)
+    const round = armCategoryBombRound(prepared, () => 0, 1_000)
+
+    expect(acceptCategoryBombAnswer(round, round.actionToken, 1_100, sequenceRandom([hit, 0]), categoryBombPrompts).categoryId).not.toBe(round.categoryId)
+    expect(acceptCategoryBombAnswer(round, round.actionToken, 1_100, () => miss, categoryBombPrompts).categoryId).toBe(round.categoryId)
+  })
+
+  it('keeps bonus, Chaos turn, chance trigger, and category selection draws in a deterministic order', () => {
+    const configured = {
+      ...settings(3, 'chaos'),
+      passTimeBonusEnabled: true,
+      passTimeBonusMinMs: 500,
+      passTimeBonusMaxMs: 3_000,
+      categoryChangeMode: 'chance' as const,
+      categoryChangeChancePercent: 25,
+    }
+    const round = armCategoryBombRound(createCategoryBombRound(configured, categoryBombPrompts, () => 0), () => 0, 1_000)
+    const random = vi.fn(sequenceRandom([0.4, 0.75, 0.2, 0.5]))
+
+    const answered = acceptCategoryBombAnswer(round, round.actionToken, 1_100, random, categoryBombPrompts)
+
+    expect(random).toHaveBeenCalledTimes(4)
+    expect(answered.lastAppliedPassBonusMs).toBe(1_500)
+    expect(answered.categoryId).not.toBe(round.categoryId)
+  })
+
+  it('consumes no randomness when a shuffled answer action is rejected', () => {
+    const prepared = createCategoryBombRound({ ...settings(3), categoryChangeMode: 'chance' }, categoryBombPrompts, () => 0)
+    const round = armCategoryBombRound(prepared, () => 0, 1_000)
+    const random = vi.fn(() => 0)
+
+    expect(acceptCategoryBombAnswer(round, round.actionToken + 1, 1_100, random, categoryBombPrompts)).toBe(round)
+    expect(acceptCategoryBombAnswer(round, round.actionToken, round.deadlineMs!, random, categoryBombPrompts).phase).toBe('EXPLODED')
+    expect(random).not.toHaveBeenCalled()
+  })
+
   it('samples inclusive 0.1-second bonuses and applies only the remaining cap allowance', () => {
     const enabled = { ...settings(3), passTimeBonusEnabled: true }
     let round = armCategoryBombRound(createCategoryBombRound(enabled, categoryBombPrompts, () => 0), () => 0, 1_000)
