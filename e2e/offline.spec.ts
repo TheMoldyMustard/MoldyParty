@@ -85,11 +85,16 @@ test('an active Category Bomb game recovers after an offline reload', async ({ p
   await page.getByRole('checkbox', { name: /Sound/ }).uncheck()
   await page.getByRole('checkbox', { name: /Haptics/ }).uncheck()
   await page.getByRole('radio', { name: 'Number', exact: true }).check()
+  await page.getByRole('radio', { name: /Give every next player a new category/i }).check()
   await page.getByRole('button', { name: 'Arrange players' }).click()
   await page.getByRole('button', { name: 'Arm bomb' }).click()
   await expect(page.getByTestId('category-bomb-arrow')).toBeVisible()
   await expect(page.getByRole('timer')).toBeVisible()
   await expect(page).toHaveURL(/\/category-bomb\/play$/)
+  const initialCategoryId = await page.locator('[data-category-id]').getAttribute('data-category-id')
+  await page.getByRole('button', { name: /Accept .* answer and pass/ }).click()
+  await expect(page.locator('[data-category-id]')).not.toHaveAttribute('data-category-id', initialCategoryId!)
+  const shuffledCategoryId = await page.locator('[data-category-id]').getAttribute('data-category-id')
 
   await page.evaluate(async () => { await navigator.serviceWorker.ready })
   await page.reload()
@@ -101,6 +106,9 @@ test('an active Category Bomb game recovers after an offline reload', async ({ p
   await expect(page.getByTestId('category-bomb-arrow')).toBeVisible()
   await expect(page.getByRole('button', { name: /Accept .* answer and pass/ })).toBeVisible()
   await expect(page.getByRole('timer')).toBeVisible()
+  await expect(page.locator('[data-category-id]')).toHaveAttribute('data-category-id', shuffledCategoryId!)
+  await page.getByRole('button', { name: /Accept .* answer and pass/ }).click()
+  await expect(page.locator('[data-category-id]')).not.toHaveAttribute('data-category-id', shuffledCategoryId!)
 })
 
 test('Name Roulette can pick a winner after an offline reload', async ({ page, context }) => {

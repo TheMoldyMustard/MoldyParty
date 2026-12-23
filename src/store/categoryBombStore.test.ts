@@ -177,6 +177,131 @@ describe('Category Bomb store', () => {
     })
   })
 
+  it('defaults Category Shuffle off and uses the saved pool for Every pass changes', () => {
+    const store = createCategoryBombStore('category-bomb-category-shuffle', () => 0, localStorage, () => 1_000)
+    const categoryPool = [
+      { id: 'first', label: 'First category' },
+      { id: 'second', label: 'Second category' },
+    ]
+    store.getState().startSetup(names(3), 'fair-cycle')
+    expect(store.getState().round?.settings).toMatchObject({
+      categoryChangeMode: 'off',
+      categoryChangeChancePercent: 50,
+    })
+
+    store.getState().startSetup(names(3), 'fair-cycle', undefined, undefined, categoryPool, {
+      mode: 'always',
+      chancePercent: 50,
+    })
+    store.getState().arm(1_000)
+    const initialCategoryId = store.getState().round!.categoryId
+    store.getState().acceptAnswer(store.getState().round!.actionToken, 1_100)
+
+    expect(store.getState().round?.categoryId).not.toBe(initialCategoryId)
+    expect(store.getState().sessionsById[store.getState().activeSessionId!].setup).toMatchObject({
+      categoryChangeMode: 'always',
+      categoryChangeChancePercent: 50,
+    })
+
+    store.getState().callFoul(store.getState().round!.actionToken, 1_200)
+    expect(store.getState().sessionsById[store.getState().activeSessionId!].categoryStatsById).toEqual({
+      first: { label: 'First category', bombsPlayed: 1, explosions: 0 },
+      second: { label: 'Second category', bombsPlayed: 1, explosions: 1 },
+    })
+  })
+
+  it('rejects a guaranteed Category Shuffle setup with fewer than two categories', () => {
+    const store = createCategoryBombStore('category-bomb-category-shuffle-minimum', () => 0, localStorage, () => 1_000)
+
+    expect(() => store.getState().startSetup(names(3), 'fair-cycle', undefined, undefined, [
+      { id: 'only', label: 'Only category' },
+    ], { mode: 'always', chancePercent: 50 })).toThrow('Category Shuffle needs at least two enabled categories.')
+    expect(store.getState().round).toBeNull()
+  })
+
+  it('rejects empty, malformed, and duplicate submitted category pools instead of substituting defaults', () => {
+    const store = createCategoryBombStore('category-bomb-invalid-category-pools', () => 0, localStorage, () => 1_000)
+    const start = (pool: Array<{ id: string; label: string }>) => store.getState().startSetup(
+      names(3), 'fair-cycle', undefined, undefined, pool, { mode: 'always', chancePercent: 50 },
+    )
+
+    expect(() => start([])).toThrow('Choose at least one valid category.')
+    expect(() => start([{ id: 'same', label: 'One' }, { id: 'same', label: 'Two' }])).toThrow('Choose at least one valid category.')
+    expect(store.getState().round).toBeNull()
+  })
+
+  it('isolates malformed saved sessions and completes hydration for the remaining sessions', async () => {
+    const storageName = 'category-bomb-malformed-session-isolation'
+    const ids = ['valid-session', 'broken-session']
+    const source = createCategoryBombStore(storageName, () => 0, localStorage, () => 1_000, undefined, () => ids.shift()!)
+    source.getState().createSession('Valid')
+    source.getState().startSetup(names(3), 'fair-cycle')
+    source.getState().createSession('Broken')
+    source.getState().startSetup(names(3), 'fair-cycle')
+    const saved = JSON.parse(localStorage.getItem(storageName)!)
+    saved.state.sessionsById['broken-session'].setup.categoryChangeChancePercent = { toString: null }
+    localStorage.setItem(storageName, JSON.stringify(saved))
+
+    const restored = createCategoryBombStore(storageName, () => 0, localStorage, () => 1_100)
+    await restored.persist.rehydrate()
+
+    expect(restored.persist.hasHydrated()).toBe(true)
+    expect(Object.keys(restored.getState().sessionsById)).toEqual(['valid-session'])
+    expect(restored.getState().sessionsById['valid-session'].name).toBe('Valid')
+  })
+
+  it('preserves session history but clears an impossible shuffled round recovered with one category', async () => {
+    const storageName = 'category-bomb-shuffle-pool-recovery'
+    const source = createCategoryBombStore(storageName, () => 0, localStorage, () => 1_000, undefined, () => 'shuffle-session')
+    source.getState().createSession('Shuffle crew')
+    source.getState().startSetup(names(3), 'fair-cycle', undefined, undefined, [
+      { id: 'first', label: 'First' },
+      { id: 'second', label: 'Second' },
+    ], { mode: 'always', chancePercent: 50 })
+    const saved = JSON.parse(localStorage.getItem(storageName)!)
+    saved.state.sessionsById['shuffle-session'].completedBombs = 4
+    saved.state.sessionsById['shuffle-session'].setup.categoryPool = [{ id: 'first', label: 'First' }]
+    localStorage.setItem(storageName, JSON.stringify(saved))
+
+    const restored = createCategoryBombStore(storageName, () => 0, localStorage, () => 1_100)
+    await restored.persist.rehydrate()
+
+    const session = restored.getState().sessionsById['shuffle-session']
+    expect(session.completedBombs).toBe(4)
+    expect(session.setup.categoryPool).toEqual([{ id: 'first', label: 'First' }])
+    expect(session.currentRound).toBeNull()
+    expect(restored.getState().round).toBeNull()
+  })
+
+  it('migrates saved sessions and rounds to Category Shuffle off with current-category history', async () => {
+    const storageName = 'category-bomb-category-shuffle-migration'
+    const source = createCategoryBombStore(storageName, () => 0, localStorage, () => 1_000, undefined, () => 'legacy-session')
+    source.getState().createSession('Legacy')
+    source.getState().startSetup(names(3), 'fair-cycle')
+    source.getState().arm(1_000)
+    const saved = JSON.parse(localStorage.getItem(storageName)!)
+    saved.version = 4
+    const session = saved.state.sessionsById['legacy-session']
+    delete session.setup.categoryChangeMode
+    delete session.setup.categoryChangeChancePercent
+    delete session.currentRound.settings.categoryChangeMode
+    delete session.currentRound.settings.categoryChangeChancePercent
+    delete session.currentRound.categoryHistory
+    delete saved.state.round.settings.categoryChangeMode
+    delete saved.state.round.settings.categoryChangeChancePercent
+    delete saved.state.round.categoryHistory
+    localStorage.setItem(storageName, JSON.stringify(saved))
+
+    const restored = createCategoryBombStore(storageName, () => 0, localStorage, () => 1_100)
+    await restored.persist.rehydrate()
+
+    expect(restored.getState().round?.settings).toMatchObject({ categoryChangeMode: 'off', categoryChangeChancePercent: 50 })
+    expect(restored.getState().round?.categoryHistory).toEqual([{
+      id: restored.getState().round?.categoryId,
+      label: restored.getState().round?.categoryLabel,
+    }])
+  })
+
   it('migrates v2 active and setup-only sessions to hidden player-scaled fuse ranges', async () => {
     const storageName = 'category-bomb-v2-timer-migration'
     const ids = ['active-session', 'setup-session']

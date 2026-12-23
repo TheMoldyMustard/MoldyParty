@@ -13,6 +13,7 @@ interface CategoryBombActiveScreenProps {
 
 export default function CategoryBombActiveScreen({ round, devices, onExit }: CategoryBombActiveScreenProps) {
   const [awardMs, setAwardMs] = useState(0)
+  const [categoryAnnouncement, setCategoryAnnouncement] = useState('')
   const [holdingFoul, setHoldingFoul] = useState(false)
   const [now, setNow] = useState(Date.now)
   const awardTimer = useRef<number | null>(null)
@@ -48,6 +49,7 @@ export default function CategoryBombActiveScreen({ round, devices, onExit }: Cat
     categoryBombStore.getState().acceptAnswer(round.actionToken, Date.now())
     const after = categoryBombStore.getState().round
     if (!after || after.actionToken === before.actionToken) return
+    if (after.categoryId !== before.categoryId) setCategoryAnnouncement(`Category changed to ${after.categoryLabel}`)
     devices.playAccept()
     if (after.lastAppliedPassBonusMs > 0) {
       setAwardMs(after.lastAppliedPassBonusMs)
@@ -87,7 +89,8 @@ export default function CategoryBombActiveScreen({ round, devices, onExit }: Cat
   const arrowAngle = getCategoryBombArrowAngle(round)
   return <main className={`category-bomb-active category-bomb-active--${round.displayMode}`} data-surface="active-table" data-mode={round.displayMode}>
     <AbortGameDialog onConfirm={onExit} triggerClassName="text-button category-bomb-active__exit" />
-    <div className="category-bomb-active__category" data-surface="category-token"><span>Category</span><strong>{round.categoryLabel}</strong></div>
+    <div className={`category-bomb-active__category${categoryAnnouncement ? ' category-bomb-active__category--shuffle' : ''}`} data-surface="category-token" data-category-id={round.categoryId} key={round.categoryId}><span>Category</span><strong>{round.categoryLabel}</strong></div>
+    {round.settings.categoryChangeMode !== 'off' && <div className="sr-only" role="status" aria-label="Category change">{categoryAnnouncement}</div>}
     <CategoryBombTimer display={round.settings.timerDisplay} deadlineMs={round.deadlineMs} startedAtMs={round.startedAtMs} now={now} />
 
     {round.displayMode === 'radial' ? <div className="category-bomb-board category-bomb-board--active" data-surface="tabletop-board">
