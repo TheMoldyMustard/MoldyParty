@@ -31,6 +31,8 @@ function settings(count = 4, turnPolicy: CategoryBombSettings['turnPolicy'] = 'f
     timerDisplay: 'hidden',
     fuseMinSeconds: 60,
     fuseMaxSeconds: 120,
+    categoryChangeMode: 'off',
+    categoryChangeChancePercent: 50,
   }
 }
 
@@ -50,15 +52,15 @@ describe('Category Bomb validation and display modes', () => {
     expect(validateCategoryBombSettings({ players: [
       { id: 'a', name: ' Alex ', seat: null },
       { id: 'b', name: 'alex', seat: null },
-    ], turnPolicy: 'fair-cycle', passTimeBonusEnabled: false, passTimeBonusMinMs: 500, passTimeBonusMaxMs: 3_000, timerDisplay: 'hidden', fuseMinSeconds: 60, fuseMaxSeconds: 120 })).toContain('Player names must be unique.')
+    ], turnPolicy: 'fair-cycle', passTimeBonusEnabled: false, passTimeBonusMinMs: 500, passTimeBonusMaxMs: 3_000, timerDisplay: 'hidden', fuseMinSeconds: 60, fuseMaxSeconds: 120, categoryChangeMode: 'off', categoryChangeChancePercent: 50 })).toContain('Player names must be unique.')
     expect(validateCategoryBombSettings({ players: [
       { id: 'a', name: '', seat: null },
       { id: 'b', name: 'Blair', seat: null },
-    ], turnPolicy: 'fair-cycle', passTimeBonusEnabled: false, passTimeBonusMinMs: 500, passTimeBonusMaxMs: 3_000, timerDisplay: 'hidden', fuseMinSeconds: 60, fuseMaxSeconds: 120 })).toContain('Every player needs a name.')
+    ], turnPolicy: 'fair-cycle', passTimeBonusEnabled: false, passTimeBonusMinMs: 500, passTimeBonusMaxMs: 3_000, timerDisplay: 'hidden', fuseMinSeconds: 60, fuseMaxSeconds: 120, categoryChangeMode: 'off', categoryChangeChancePercent: 50 })).toContain('Every player needs a name.')
     expect(validateCategoryBombSettings({ players: [
       { id: 'a', name: 'A'.repeat(25), seat: null },
       { id: 'b', name: 'Blair', seat: null },
-    ], turnPolicy: 'fair-cycle', passTimeBonusEnabled: false, passTimeBonusMinMs: 500, passTimeBonusMaxMs: 3_000, timerDisplay: 'hidden', fuseMinSeconds: 60, fuseMaxSeconds: 120 })).toContain('Player names must be 24 characters or fewer.')
+    ], turnPolicy: 'fair-cycle', passTimeBonusEnabled: false, passTimeBonusMinMs: 500, passTimeBonusMaxMs: 3_000, timerDisplay: 'hidden', fuseMinSeconds: 60, fuseMaxSeconds: 120, categoryChangeMode: 'off', categoryChangeChancePercent: 50 })).toContain('Player names must be 24 characters or fewer.')
     expect(validateCategoryBombSettings(settings(50))).toEqual([])
   })
 
@@ -81,6 +83,14 @@ describe('Category Bomb validation and display modes', () => {
     expect(validateCategoryBombSettings({ ...settings(), fuseMinSeconds: 60.5 })).toContain('Fuse time must use whole seconds.')
     expect(validateCategoryBombSettings({ ...settings(), fuseMinSeconds: 121, fuseMaxSeconds: 120 })).toContain('Minimum fuse time cannot exceed maximum.')
     expect(validateCategoryBombSettings({ ...settings(), fuseMinSeconds: Number.NaN })).toContain('Fuse time must be a finite number.')
+  })
+
+  it('validates Category Shuffle modes and chance percentages', () => {
+    expect(validateCategoryBombSettings({ ...settings(), categoryChangeMode: 'surprise' as never })).toContain('Choose a valid Category Shuffle mode.')
+    expect(validateCategoryBombSettings({ ...settings(), categoryChangeChancePercent: 0 })).toContain('Category Shuffle chance must stay between 1 and 99 percent.')
+    expect(validateCategoryBombSettings({ ...settings(), categoryChangeChancePercent: 100 })).toContain('Category Shuffle chance must stay between 1 and 99 percent.')
+    expect(validateCategoryBombSettings({ ...settings(), categoryChangeChancePercent: 25.5 })).toContain('Category Shuffle chance must use a whole percent.')
+    expect(validateCategoryBombSettings({ ...settings(), categoryChangeMode: 'always', categoryChangeChancePercent: 50 })).toEqual([])
   })
 
   it('derives radial through twelve players and name-only from thirteen', () => {
@@ -176,6 +186,47 @@ describe('Category Bomb timer and turn policies', () => {
     expect(acceptCategoryBombAnswer(round, staleToken, 1_200, () => 0)).toBe(round)
   })
 
+  it('keeps the category and consumes no random draw when Category Shuffle is off', () => {
+    const round = activeRound(3)
+    const random = vi.fn(() => 0.5)
+
+    const answered = acceptCategoryBombAnswer(round, round.actionToken, 1_100, random, categoryBombPrompts)
+
+    expect(answered.categoryId).toBe(round.categoryId)
+    expect(random).not.toHaveBeenCalled()
+  })
+
+  it('changes category only when the configured Chance roll succeeds', () => {
+    const prepared = createCategoryBombRound({ ...settings(3), categoryChangeMode: 'chance', categoryChangeChancePercent: 50 }, categoryBombPrompts, () => 0)
+    const round = armCategoryBombRound(prepared, () => 0, 1_000)
+    const missRandom = vi.fn(() => 0.5)
+
+    const missed = acceptCategoryBombAnswer(round, round.actionToken, 1_100, missRandom, categoryBombPrompts)
+    expect(missed.categoryId).toBe(round.categoryId)
+    expect(missed.categoryHistory).toEqual(round.categoryHistory)
+    expect(missRandom).toHaveBeenCalledTimes(1)
+
+    const hitRandom = vi.fn(sequenceRandom([0.49, 0]))
+    const changed = acceptCategoryBombAnswer(round, round.actionToken, 1_100, hitRandom, categoryBombPrompts)
+    expect(changed.categoryId).not.toBe(round.categoryId)
+    expect(changed.categoryHistory).toEqual([
+      { id: round.categoryId, label: round.categoryLabel },
+      { id: changed.categoryId, label: changed.categoryLabel },
+    ])
+    expect(hitRandom).toHaveBeenCalledTimes(2)
+  })
+
+  it('always chooses a different category with one selection draw in Every pass mode', () => {
+    const prepared = createCategoryBombRound({ ...settings(3), categoryChangeMode: 'always' }, categoryBombPrompts, () => 0)
+    const round = armCategoryBombRound(prepared, () => 0, 1_000)
+    const random = vi.fn(() => 0)
+
+    const answered = acceptCategoryBombAnswer(round, round.actionToken, 1_100, random, categoryBombPrompts)
+
+    expect(answered.categoryId).not.toBe(round.categoryId)
+    expect(random).toHaveBeenCalledTimes(1)
+  })
+
   it('samples inclusive 0.1-second bonuses and applies only the remaining cap allowance', () => {
     const enabled = { ...settings(3), passTimeBonusEnabled: true }
     let round = armCategoryBombRound(createCategoryBombRound(enabled, categoryBombPrompts, () => 0), () => 0, 1_000)
@@ -222,6 +273,7 @@ describe('Category Bomb replay', () => {
     expect(replayed.settings.players).toHaveLength(13)
     expect(replayed.settings.players.every((player) => player.seat === null)).toBe(true)
     expect(replayed.categoryId).not.toBe(round.categoryId)
+    expect(replayed.categoryHistory).toEqual([{ id: replayed.categoryId, label: replayed.categoryLabel }])
     expect(replayed.extensionGrantedMs).toBe(0)
     expect(replayed.lastAppliedPassBonusMs).toBe(0)
     expect(replayed.settings).toMatchObject({

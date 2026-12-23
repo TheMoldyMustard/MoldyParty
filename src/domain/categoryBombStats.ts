@@ -16,8 +16,7 @@ export interface CategoryBombRoundStatsDelta {
   longestBomb: number
   timerExplosions: number
   foulExplosions: number
-  categoryId: string
-  categoryLabel: string
+  categoryDeltas: Record<string, { label: string; bombsPlayed: number; explosions: number }>
 }
 
 export function emptyCategoryBombPlayerStats(): CategoryBombPlayerStats {
@@ -49,6 +48,11 @@ export function calculateCategoryBombRoundStats(round: CategoryBombRound): Categ
       bestBomb: successfulAnswers,
     }]
   }))
+  const categoryDeltas = Object.fromEntries(Array.from(new Map(round.categoryHistory.map((category) => [category.id, category])).values()).map((category) => [category.id, {
+    label: category.label,
+    bombsPlayed: 1,
+    explosions: category.id === round.categoryId ? 1 : 0,
+  }]))
   return {
     playerDeltas,
     completedBombs: 1,
@@ -56,7 +60,6 @@ export function calculateCategoryBombRoundStats(round: CategoryBombRound): Categ
     longestBomb: round.acceptedAnswerPlayerIds.length,
     timerExplosions: round.explosionReason === 'timer' ? 1 : 0,
     foulExplosions: round.explosionReason === 'foul' ? 1 : 0,
-    categoryId: round.categoryId,
-    categoryLabel: round.categoryLabel,
+    categoryDeltas,
   }
 }

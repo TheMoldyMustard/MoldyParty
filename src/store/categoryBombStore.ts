@@ -13,6 +13,7 @@ import {
   validateCategoryBombSettings,
   type CategoryBombRound,
   type CategoryBombSettings,
+  type CategoryBombCategoryChangeMode,
   type CategoryBombTimerDisplay,
   type CategoryBombTurnPolicy,
 } from '../domain/categoryBomb'
@@ -35,6 +36,11 @@ export interface CategoryBombTimerSettingsDraft {
   maxSeconds: number
 }
 
+export interface CategoryBombCategoryShuffleDraft {
+  mode: CategoryBombCategoryChangeMode
+  chancePercent: number
+}
+
 export interface CategoryBombSessionSetup {
   turnPolicy: CategoryBombTurnPolicy
   passTimeBonusEnabled: boolean
@@ -43,6 +49,8 @@ export interface CategoryBombSessionSetup {
   timerDisplay: CategoryBombTimerDisplay
   fuseMinSeconds: number
   fuseMaxSeconds: number
+  categoryChangeMode: CategoryBombCategoryChangeMode
+  categoryChangeChancePercent: number
   categoryPool: CategoryBombPrompt[]
 }
 
@@ -81,6 +89,11 @@ export const DEFAULT_CATEGORY_BOMB_TIMER: CategoryBombTimerSettingsDraft = {
   maxSeconds: 120,
 }
 
+export const DEFAULT_CATEGORY_BOMB_CATEGORY_SHUFFLE: CategoryBombCategoryShuffleDraft = {
+  mode: 'off',
+  chancePercent: 50,
+}
+
 export interface CategoryBombStoreState {
   round: CategoryBombRound | null
   sessionsById: Record<string, CategoryBombSessionRecord>
@@ -92,7 +105,7 @@ export interface CategoryBombStoreState {
   deleteSession: (sessionId: string) => void
   abortRound: () => void
   editSetup: () => void
-  startSetup: (playerNames: string[], turnPolicy: CategoryBombTurnPolicy, passTimeBonus?: CategoryBombPassTimeBonusDraft, timer?: CategoryBombTimerSettingsDraft, categoryPool?: CategoryBombPrompt[]) => void
+  startSetup: (playerNames: string[], turnPolicy: CategoryBombTurnPolicy, passTimeBonus?: CategoryBombPassTimeBonusDraft, timer?: CategoryBombTimerSettingsDraft, categoryPool?: CategoryBombPrompt[], categoryShuffle?: CategoryBombCategoryShuffleDraft) => void
   swapSeats: (firstPlayerId: string, secondPlayerId: string) => void
   arm: (now?: number) => void
   acceptAnswer: (actionToken: number, now?: number) => void
@@ -165,6 +178,19 @@ function migrateLegacyRound(value: unknown): unknown {
       },
     }
   }
+  if (isRecord(migrated.settings) && (!('categoryChangeMode' in migrated.settings) || !('categoryChangeChancePercent' in migrated.settings))) {
+    migrated = {
+      ...migrated,
+      settings: {
+        ...migrated.settings,
+        categoryChangeMode: 'off',
+        categoryChangeChancePercent: 50,
+      },
+    }
+  }
+  if (!('categoryHistory' in migrated) && typeof migrated.categoryId === 'string' && typeof migrated.categoryLabel === 'string') {
+    migrated = { ...migrated, categoryHistory: [{ id: migrated.categoryId, label: migrated.categoryLabel }] }
+  }
   if (!('acceptedAnswerPlayerIds' in migrated)) migrated = { ...migrated, acceptedAnswerPlayerIds: [] }
   if (!('startedAtMs' in migrated)) migrated = { ...migrated, startedAtMs: null }
   if (!('statsRecorded' in migrated)) migrated = { ...migrated, statsRecorded: migrated.phase === 'EXPLODED' }
@@ -186,6 +212,8 @@ function isRecoverableRound(value: unknown): value is CategoryBombRound {
     timerDisplay: value.settings.timerDisplay,
     fuseMinSeconds: value.settings.fuseMinSeconds,
     fuseMaxSeconds: value.settings.fuseMaxSeconds,
+    categoryChangeMode: value.settings.categoryChangeMode,
+    categoryChangeChancePercent: value.settings.categoryChangeChancePercent,
     players,
   } as CategoryBombSettings
   if (validateCategoryBombSettings(settings).length > 0) return false
@@ -197,6 +225,9 @@ function isRecoverableRound(value: unknown): value is CategoryBombRound {
     if (usedSeats.some((seat) => typeof seat !== 'string' || !categoryBombSeats.has(seat)) || new Set(usedSeats).size !== players.length) return false
   }
   if (typeof value.id !== 'string' || !value.id || typeof value.categoryId !== 'string' || !value.categoryId || typeof value.categoryLabel !== 'string' || !value.categoryLabel) return false
+  if (!Array.isArray(value.categoryHistory) || value.categoryHistory.length === 0 || value.categoryHistory.some((category) => !isRecord(category) || typeof category.id !== 'string' || !category.id || typeof category.label !== 'string' || !category.label)) return false
+  const lastCategory = value.categoryHistory[value.categoryHistory.length - 1] as Record<string, unknown>
+  if (lastCategory.id !== value.categoryId || lastCategory.label !== value.categoryLabel) return false
   if (!Array.isArray(value.remainingCyclePlayerIds) || !Number.isInteger(value.actionToken) || Number(value.actionToken) < 0) return false
   if (!Number.isFinite(value.extensionGrantedMs) || Number(value.extensionGrantedMs) < 0 || Number(value.extensionGrantedMs) > 15_000 || !Number.isInteger(Number(value.extensionGrantedMs) / 100)) return false
   if (!Number.isFinite(value.lastAppliedPassBonusMs) || Number(value.lastAppliedPassBonusMs) < 0 || Number(value.lastAppliedPassBonusMs) > 10_000 || !Number.isInteger(Number(value.lastAppliedPassBonusMs) / 100)) return false
@@ -262,6 +293,8 @@ function normalizeSession(id: string, value: unknown): CategoryBombSessionRecord
     timerDisplay: ('timerDisplay' in value.setup ? value.setup.timerDisplay : 'hidden') as CategoryBombTimerDisplay,
     fuseMinSeconds: Number('fuseMinSeconds' in value.setup ? value.setup.fuseMinSeconds : legacyTimerSettings(players.length).fuseMinSeconds),
     fuseMaxSeconds: Number('fuseMaxSeconds' in value.setup ? value.setup.fuseMaxSeconds : legacyTimerSettings(players.length).fuseMaxSeconds),
+    categoryChangeMode: ('categoryChangeMode' in value.setup ? value.setup.categoryChangeMode : 'off') as CategoryBombCategoryChangeMode,
+    categoryChangeChancePercent: Number('categoryChangeChancePercent' in value.setup ? value.setup.categoryChangeChancePercent : 50),
     categoryPool: normalizeCategoryPool(value.setup.categoryPool),
   }
   if (validateCategoryBombSettings({ ...setup, players: players.map((player) => ({ ...player, seat: null })) }).length > 0) return null
@@ -312,7 +345,15 @@ function withCurrentRound(state: CategoryBombStoreState, round: CategoryBombRoun
     player.id,
     addPlayerStats(session.statsByPlayerId[player.id] ?? emptyCategoryBombPlayerStats(), delta.playerDeltas[player.id]),
   ]))
-  const category = session.categoryStatsById[delta.categoryId] ?? { label: delta.categoryLabel, bombsPlayed: 0, explosions: 0 }
+  const categoryStatsById = { ...session.categoryStatsById }
+  for (const [categoryId, categoryDelta] of Object.entries(delta.categoryDeltas)) {
+    const current = categoryStatsById[categoryId] ?? { label: categoryDelta.label, bombsPlayed: 0, explosions: 0 }
+    categoryStatsById[categoryId] = {
+      label: current.label,
+      bombsPlayed: current.bombsPlayed + categoryDelta.bombsPlayed,
+      explosions: current.explosions + categoryDelta.explosions,
+    }
+  }
   return {
     round: completedRound,
     sessionsById: {
@@ -326,10 +367,7 @@ function withCurrentRound(state: CategoryBombStoreState, round: CategoryBombRoun
         timerExplosions: session.timerExplosions + delta.timerExplosions,
         foulExplosions: session.foulExplosions + delta.foulExplosions,
         statsByPlayerId,
-        categoryStatsById: {
-          ...session.categoryStatsById,
-          [delta.categoryId]: { label: category.label, bombsPlayed: category.bombsPlayed + 1, explosions: category.explosions + 1 },
-        },
+        categoryStatsById,
         currentRound: completedRound,
       },
     },
@@ -369,7 +407,10 @@ export function createCategoryBombStore(
     }),
     abortRound: () => set((state) => ({ ...withCurrentRound(state, null, clock()), activeSessionId: null })),
     editSetup: () => set((state) => withCurrentRound(state, null, clock())),
-    startSetup: (playerNames, turnPolicy, passTimeBonus = DEFAULT_CATEGORY_BOMB_PASS_TIME_BONUS, timer = DEFAULT_CATEGORY_BOMB_TIMER, categoryPool = prompts) => set((state) => {
+    startSetup: (playerNames, turnPolicy, passTimeBonus = DEFAULT_CATEGORY_BOMB_PASS_TIME_BONUS, timer = DEFAULT_CATEGORY_BOMB_TIMER, categoryPool = prompts, categoryShuffle = DEFAULT_CATEGORY_BOMB_CATEGORY_SHUFFLE) => {
+      const normalizedCategoryPool = normalizeCategoryPool(categoryPool, prompts)
+      if (categoryShuffle.mode !== 'off' && normalizedCategoryPool.length < 2) throw new Error('Category Shuffle needs at least two enabled categories.')
+      set((state) => {
       const existing = state.activeSessionId ? state.sessionsById[state.activeSessionId] : null
       const sessionId = existing?.id ?? idFactory()
       const usedPlayerIds = new Set(existing?.players.map((player) => player.id) ?? [])
@@ -394,7 +435,9 @@ export function createCategoryBombStore(
         timerDisplay: timer.display,
         fuseMinSeconds: timer.minSeconds,
         fuseMaxSeconds: timer.maxSeconds,
-        categoryPool: normalizeCategoryPool(categoryPool, prompts),
+        categoryChangeMode: categoryShuffle.mode,
+        categoryChangeChancePercent: categoryShuffle.chancePercent,
+        categoryPool: normalizedCategoryPool,
       }
       const round = createCategoryBombRound({ ...setup, players: players.map((player) => ({ ...player, seat: null })) }, setup.categoryPool, random)
       const timestamp = new Date(clock()).toISOString()
@@ -417,10 +460,15 @@ export function createCategoryBombStore(
         currentRound: round,
       }
       return { round, sessionsById: { ...state.sessionsById, [sessionId]: session }, activeSessionId: sessionId, pendingSessionName: null }
-    }),
+      })
+    },
     swapSeats: (firstPlayerId, secondPlayerId) => set((state) => withCurrentRound(state, state.round ? swapCategoryBombSeats(state.round, firstPlayerId, secondPlayerId) : null, clock())),
     arm: (now = clock()) => set((state) => withCurrentRound(state, state.round ? armCategoryBombRound(state.round, random, now) : null, now)),
-    acceptAnswer: (actionToken, now = clock()) => set((state) => withCurrentRound(state, state.round ? acceptCategoryBombAnswer(state.round, actionToken, now, random) : null, now)),
+    acceptAnswer: (actionToken, now = clock()) => set((state) => {
+      const session = state.activeSessionId ? state.sessionsById[state.activeSessionId] : null
+      const categoryPool = session?.setup.categoryPool ?? prompts
+      return withCurrentRound(state, state.round ? acceptCategoryBombAnswer(state.round, actionToken, now, random, categoryPool) : null, now)
+    }),
     callFoul: (actionToken, now = clock()) => set((state) => withCurrentRound(state, state.round ? callCategoryBombFoul(state.round, actionToken, now) : null, now)),
     syncClock: (now = clock()) => {
       const state = get()
@@ -459,7 +507,7 @@ export function createCategoryBombStore(
     },
   }), {
     name: storageName,
-    version: 4,
+    version: 5,
     storage: jsonStorage(storage),
     migrate: (persisted) => persisted,
     partialize: (state) => ({
@@ -511,6 +559,8 @@ export function createCategoryBombStore(
               timerDisplay: candidate.settings.timerDisplay,
               fuseMinSeconds: candidate.settings.fuseMinSeconds,
               fuseMaxSeconds: candidate.settings.fuseMaxSeconds,
+              categoryChangeMode: candidate.settings.categoryChangeMode,
+              categoryChangeChancePercent: candidate.settings.categoryChangeChancePercent,
               categoryPool: categoryBombPrompts.map((prompt) => ({ ...prompt })),
             },
             statsByPlayerId: Object.fromEntries(players.map((player) => [player.id, emptyCategoryBombPlayerStats()])),
