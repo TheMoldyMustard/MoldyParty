@@ -28,6 +28,7 @@ describe('Category Bomb setup and pre-round screens', () => {
     expect(screen.getByRole('group', { name: 'Picking players' })).toHaveAttribute('data-surface', 'rule-card')
     expect(screen.getByRole('group', { name: 'Bomb timer' })).toHaveAttribute('data-surface', 'rule-card')
     expect(screen.getByRole('group', { name: 'Pass timing' })).toHaveAttribute('data-surface', 'rule-card')
+    expect(screen.getByRole('group', { name: 'Category Shuffle' })).toHaveAttribute('data-surface', 'rule-card')
     expect(screen.getByRole('group', { name: 'Device' })).toHaveAttribute('data-surface', 'rule-card')
     expect(screen.getByRole('radio', { name: /Fair cycle/i }).closest('label')).toHaveAttribute('data-selected', 'true')
     expect(screen.getByRole('radio', { name: 'Hidden' }).closest('label')).toHaveAttribute('data-selected', 'true')
@@ -131,6 +132,45 @@ describe('Category Bomb setup and pre-round screens', () => {
       fuseMinSeconds: 75,
       fuseMaxSeconds: 90,
     })
+  })
+
+  it('stores Chance and Every pass Category Shuffle rules', async () => {
+    const user = userEvent.setup()
+    render(<CategoryBombSetupScreen onBack={() => undefined} initialPlayerNames={names(3)} />)
+    expect(screen.getByRole('radio', { name: /One category for the whole bomb/i })).toBeChecked()
+
+    await user.click(screen.getByRole('radio', { name: /Sometimes change after a valid answer/i }))
+    const chance = screen.getByLabelText('Change chance (%)')
+    expect(chance).toHaveValue(50)
+    await user.clear(chance)
+    await user.type(chance, '35')
+    await user.click(screen.getByRole('button', { name: 'Arrange players' }))
+    expect(categoryBombStore.getState().round?.settings).toMatchObject({
+      categoryChangeMode: 'chance',
+      categoryChangeChancePercent: 35,
+    })
+
+    await user.click(screen.getByRole('radio', { name: /Give every next player a new category/i }))
+    await user.click(screen.getByRole('button', { name: 'Arrange players' }))
+    expect(categoryBombStore.getState().round?.settings.categoryChangeMode).toBe('always')
+  })
+
+  it('requires at least two enabled categories when Category Shuffle can change', async () => {
+    const user = userEvent.setup()
+    const repository: CategoryBombCategoryRepository = {
+      list: vi.fn().mockResolvedValue([{ id: 'only', label: 'Only category', source: 'custom', enabled: true }]),
+      put: vi.fn().mockResolvedValue(undefined),
+      setEnabled: vi.fn().mockResolvedValue(undefined),
+      rename: vi.fn().mockResolvedValue(undefined),
+      delete: vi.fn().mockResolvedValue(undefined),
+    }
+    render(<CategoryBombSetupScreen onBack={() => undefined} initialPlayerNames={names(3)} categoryRepository={repository} />)
+    await screen.findByRole('checkbox', { name: 'Only category' })
+    await user.click(screen.getByRole('radio', { name: /Give every next player a new category/i }))
+    await user.click(screen.getByRole('button', { name: 'Arrange players' }))
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Category Shuffle needs at least two enabled categories.')
+    expect(categoryBombStore.getState().round).toBeNull()
   })
 
   it('persists category toggles and starts with only the enabled category snapshot', async () => {

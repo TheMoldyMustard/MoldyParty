@@ -173,11 +173,11 @@ describe('MoldyParty app shell', () => {
     expect(categoryBombStore.getState().pendingSessionName).toBe('Bomb Squad')
   })
 
-  it('restores Category Bomb timer rules when continuing a saved session', async () => {
+  it('restores Category Bomb timer and Category Shuffle rules when continuing a saved session', async () => {
     categoryBombStore.getState().createSession('Timed Bombs')
     categoryBombStore.getState().startSetup(['Alex', 'Blair', 'Casey'], 'fair-cycle', undefined, {
       display: 'both', minSeconds: 75, maxSeconds: 90,
-    })
+    }, undefined, { mode: 'chance', chancePercent: 35 })
     categoryBombStore.getState().abortRound()
     const user = userEvent.setup()
     render(<App />)
@@ -188,6 +188,8 @@ describe('MoldyParty app shell', () => {
     expect(screen.getByRole('radio', { name: 'Number and circle' })).toBeChecked()
     expect(screen.getByLabelText('Fuse minimum seconds')).toHaveValue(75)
     expect(screen.getByLabelText('Fuse maximum seconds')).toHaveValue(90)
+    expect(screen.getByRole('radio', { name: /Sometimes change after a valid answer/i })).toBeChecked()
+    expect(screen.getByLabelText('Change chance (%)')).toHaveValue(35)
     expect(screen.getByRole('button', { name: 'Add player' })).toBeInTheDocument()
     expect(screen.getByLabelText('Player 1 name')).toBeEnabled()
   })

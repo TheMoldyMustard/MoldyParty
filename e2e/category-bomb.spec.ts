@@ -110,6 +110,20 @@ test('enabled pass-time bonus accepts a range and shows the actual random award'
   await expect(page.getByText('+1.7s')).toBeVisible()
 })
 
+test('Category Shuffle can guarantee a different category after every valid pass', async ({ page }) => {
+  await openCategoryBomb(page, ['Alex', 'Blair', 'Casey'])
+  await page.getByRole('radio', { name: /Give every next player a new category/i }).check()
+  await page.getByRole('button', { name: 'Arrange players' }).click()
+  await armBomb(page)
+
+  const category = page.locator('[data-category-id]')
+  const initialCategoryId = await category.getAttribute('data-category-id')
+  await page.getByRole('button', { name: /Accept .* answer and pass/ }).click()
+
+  await expect(category).not.toHaveAttribute('data-category-id', initialCategoryId!)
+  await expect(page.getByRole('status', { name: 'Category change' })).toContainText('Category changed to')
+})
+
 test('13-player game shows only the current name and no arrow board', async ({ page }) => {
   const names = Array.from({ length: 13 }, (_, index) => `Player ${index + 1}`)
   await openCategoryBomb(page, names)

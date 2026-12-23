@@ -134,6 +134,37 @@ describe('Category Bomb flow', () => {
     expect(screen.getByText(/'s turn$/)).not.toHaveTextContent(firstName)
   })
 
+  it('shows and announces the incoming Category Shuffle category after a valid pass', async () => {
+    const categoryPool = [
+      { id: 'first', label: 'First category' },
+      { id: 'second', label: 'Second category' },
+    ]
+    categoryBombStore.getState().startSetup(names(3), 'fair-cycle', undefined, undefined, categoryPool, {
+      mode: 'always',
+      chancePercent: 50,
+    })
+    categoryBombStore.setState((state) => ({
+      round: state.round ? {
+        ...state.round,
+        categoryId: 'first',
+        categoryLabel: 'First category',
+        categoryHistory: [{ id: 'first', label: 'First category' }],
+      } : null,
+    }))
+    categoryBombStore.getState().arm(Date.now())
+    const currentPlayer = categoryBombStore.getState().round!.settings.players.find((player) => player.id === categoryBombStore.getState().round!.currentPlayerId)!
+    const user = userEvent.setup()
+    render(<CategoryBombGame onExit={() => undefined} onSetup={() => undefined} />)
+
+    expect(screen.getByText('First category').closest('[data-category-id]')).toHaveAttribute('data-category-id', 'first')
+    await user.click(screen.getByRole('button', { name: `Accept ${currentPlayer.name}'s answer and pass` }))
+
+    expect(screen.getByText('Second category').closest('[data-category-id]')).toHaveAttribute('data-category-id', 'second')
+    expect(screen.getByRole('status', { name: 'Category change' })).toHaveTextContent('Category changed to Second category')
+    await act(async () => categoryBombStore.getState().callFoul(categoryBombStore.getState().round!.actionToken, Date.now()))
+    expect(screen.getByText(/Final category:/)).toHaveTextContent('Final category: Second category')
+  })
+
   it('updates a visible timer from the deadline and reflects a pass-time extension', async () => {
     vi.useFakeTimers()
     vi.setSystemTime(1_000)

@@ -330,6 +330,8 @@ function AppContent({ impostorAudioController }: AppProps) {
         timerDisplay: round.settings.timerDisplay,
         fuseMinSeconds: round.settings.fuseMinSeconds,
         fuseMaxSeconds: round.settings.fuseMaxSeconds,
+        categoryChangeMode: round.settings.categoryChangeMode,
+        categoryChangeChancePercent: round.settings.categoryChangeChancePercent,
         categoryPool: session?.setup.categoryPool ?? [],
       })
       categoryBombStore.getState().editSetup()
@@ -418,6 +420,8 @@ function AppContent({ impostorAudioController }: AppProps) {
           timerDisplay: session.setup.timerDisplay,
           fuseMinSeconds: session.setup.fuseMinSeconds,
           fuseMaxSeconds: session.setup.fuseMaxSeconds,
+          categoryChangeMode: session.setup.categoryChangeMode,
+          categoryChangeChancePercent: session.setup.categoryChangeChancePercent,
           categoryPool: session.setup.categoryPool,
         } : null)
         navigate(gameRoutes['category-bomb'].setup)
@@ -439,6 +443,8 @@ function AppContent({ impostorAudioController }: AppProps) {
     initialTimerDisplay={categoryBombDraft?.timerDisplay ?? activeCategoryBombSession?.setup.timerDisplay}
     initialFuseMinSeconds={categoryBombDraft?.fuseMinSeconds ?? activeCategoryBombSession?.setup.fuseMinSeconds}
     initialFuseMaxSeconds={categoryBombDraft?.fuseMaxSeconds ?? activeCategoryBombSession?.setup.fuseMaxSeconds}
+    initialCategoryChangeMode={categoryBombDraft?.categoryChangeMode ?? activeCategoryBombSession?.setup.categoryChangeMode}
+    initialCategoryChangeChancePercent={categoryBombDraft?.categoryChangeChancePercent ?? activeCategoryBombSession?.setup.categoryChangeChancePercent}
     initialCategoryPool={categoryBombDraft?.categoryPool ?? activeCategoryBombSession?.setup.categoryPool}
     playerRemovalLocked={Boolean(activeCategoryBombSession)}
     onManageCategories={(draft) => { setCategoryBombDraft(draft); navigate(gameRoutes['category-bomb'].manage) }}

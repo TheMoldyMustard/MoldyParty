@@ -13,7 +13,7 @@ export default function CategoryBombExplosionScreen({ round, onExit, onReplay, o
     <span className="category-bomb-explosion__icon" data-testid="category-bomb-explosion-token" aria-hidden="true"><i /><i /><i /><i /></span>
     <span className="eyebrow">{round.explosionReason === 'foul' ? 'Invalid or repeated answer' : 'The bomb went off'}</span>
     <h1>{player?.name ?? 'Someone'} got exploded!</h1>
-    <p>Category: <strong>{round.categoryLabel}</strong></p>
+    <p>{round.settings.categoryChangeMode === 'off' ? 'Category' : 'Final category'}: <strong>{round.categoryLabel}</strong></p>
     <div className="stats-summary" data-surface="score-summary" aria-label="Completed bomb stats">
       <span><strong>{acceptedAnswers}</strong> accepted {acceptedAnswers === 1 ? 'answer' : 'answers'}</span>
       <span><strong>{round.explosionReason === 'foul' ? 'Foul' : 'Timer'}</strong> explosion</span>

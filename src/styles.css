@@ -680,6 +680,11 @@ footer { color: var(--text-muted); text-align: center; font-size: .85rem; }
 .category-bomb-active__category { z-index: 8; grid-row: 1; align-self: center; display: grid; justify-items: center; gap: .2rem; text-align: center; }
 .category-bomb-active__category span { color: var(--text-muted); font-size: .68rem; font-weight: 900; letter-spacing: .1em; text-transform: uppercase; }
 .category-bomb-active__category strong { max-width: 60vw; overflow-wrap: anywhere; color: var(--link); font-size: clamp(1rem, 3.5vw, 1.6rem); }
+.category-bomb-active__category--shuffle { animation: category-bomb-category-change 220ms ease-out; }
+@keyframes category-bomb-category-change {
+  from { opacity: .35; scale: .94; }
+  to { opacity: 1; scale: 1; }
+}
 .category-bomb-timer { position: absolute; z-index: 10; top: max(.55rem, env(safe-area-inset-top)); right: max(.7rem, env(safe-area-inset-right)); display: grid; place-items: center; color: var(--text); font-weight: 950; font-variant-numeric: tabular-nums; }
 .category-bomb-timer--number { min-width: 3.5rem; min-height: 2.6rem; border: 2px solid var(--text); border-radius: 999px; padding: .35rem .7rem; background: var(--surface-raised); box-shadow: 2px 3px 0 var(--text); font-size: 1.15rem; }
 .category-bomb-timer__ring { width: clamp(2.8rem, 10vmin, 3.8rem); aspect-ratio: 1; display: grid; place-items: center; border: 2px solid var(--text); border-radius: 50%; background: radial-gradient(circle, var(--surface-raised) 56%, transparent 59%), conic-gradient(var(--brand) var(--timer-progress), color-mix(in srgb, var(--border) 18%, transparent) 0); box-shadow: 2px 3px 0 var(--text); }
