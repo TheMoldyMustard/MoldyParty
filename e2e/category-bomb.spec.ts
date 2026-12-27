@@ -2,8 +2,11 @@ import { expect, test, type Page } from '@playwright/test'
 
 const pagesWithInstalledClock = new WeakSet<Page>()
 
-async function openCategoryBomb(page: Page, names: string[]) {
+async function openCategoryBomb(page: Page, names: string[], appearance?: 'Light' | 'Dark' | 'Coquette') {
   await page.goto('/')
+  if (appearance) {
+    await page.getByRole('radiogroup', { name: 'Quick appearance' }).getByRole('radio', { name: appearance }).check()
+  }
   await page.getByRole('button', { name: 'Open Category Bomb' }).click()
   await page.getByRole('button', { name: 'Create new session' }).click()
   await page.getByLabel('Session name').fill('Bomb Crew')
@@ -110,6 +113,203 @@ test('enabled pass-time bonus accepts a range and shows the actual random award'
   await expect(page.getByText('+1.7s')).toBeVisible()
 })
 
+test('Category Shuffle can guarantee a different category after every valid pass', async ({ page }) => {
+  await openCategoryBomb(page, ['Alex', 'Blair', 'Casey'])
+  await page.getByRole('radio', { name: /Give every next player a new category/i }).check()
+  await page.getByRole('button', { name: 'Arrange players' }).click()
+  await armBomb(page)
+
+  const category = page.locator('[data-category-id]')
+  const initialCategoryId = await category.getAttribute('data-category-id')
+  await page.getByRole('button', { name: /Accept .* answer and pass/ }).click()
+
+  await expect(category).not.toHaveAttribute('data-category-id', initialCategoryId!)
+  await expect(page.getByRole('status', { name: 'Category change' })).toContainText('Category changed to')
+})
+
+for (const appearance of ['Light', 'Dark', 'Coquette'] as const) {
+  test(`the category flash is readable and keeps the fuse and passing active in ${appearance}`, async ({ page }) => {
+    await openCategoryBomb(page, ['Alex', 'Blair', 'Casey'], appearance)
+    await expect(page.locator('html')).toHaveAttribute('data-theme', appearance.toLowerCase())
+    await page.getByRole('radio', { name: 'Number and circle' }).check()
+    await page.getByRole('radio', { name: /Give every next player a new category/i }).check()
+    await page.getByRole('button', { name: 'Arrange players' }).click()
+    await armBomb(page)
+
+    const bomb = page.getByRole('button', { name: /Accept .* answer and pass/ })
+    const timer = page.getByRole('timer')
+    const category = page.locator('[data-category-id]')
+    const flash = category.filter({ hasText: 'New category' })
+    const backdrop = page.locator('.category-bomb-active__category-backdrop')
+    await expect(timer).toBeVisible()
+    await expect(flash).toHaveCount(0)
+    const startingBox = await bomb.boundingBox()
+    expect(startingBox).not.toBeNull()
+    await bomb.click()
+    await expect(flash).toBeVisible()
+    await expect(backdrop).toBeVisible()
+    await expect(backdrop).toHaveCSS('pointer-events', 'none')
+    expect(await backdrop.boundingBox()).toEqual(await page.locator('.category-bomb-active').boundingBox())
+    expect(await bomb.boundingBox()).toEqual(startingBox)
+    const ratios = await backdrop.evaluate((element) => {
+      const board = element.parentElement!
+      const context = document.createElement('canvas').getContext('2d')!
+      const luminance = (color: string) => {
+        context.fillStyle = color
+        context.fillRect(0, 0, 1, 1)
+        const [r, g, b] = context.getImageData(0, 0, 1, 1).data
+        const [red, green, blue] = [r, g, b].map((channel) => {
+          const srgb = channel / 255
+          return srgb <= 0.04045 ? srgb / 12.92 : ((srgb + 0.055) / 1.055) ** 2.4
+        })
+        return 0.2126 * red + 0.7152 * green + 0.0722 * blue
+      }
+      const contrast = (first: string, second: string) => {
+        const a = luminance(first)
+        const b = luminance(second)
+        return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
+      }
+      const style = getComputedStyle(element)
+      const token = (name: string) => style.getPropertyValue(name).trim()
+      const color = (selector: string) => getComputedStyle(board.querySelector(selector)!).color
+      const backdropColor = style.backgroundColor
+      const bombColors = [token('--game-category-bomb'), token('--bomb-highlight')]
+      return {
+        visibleShift: Math.min(contrast(backdropColor, token('--surface-raised')), contrast(backdropColor, token('--page-bg'))),
+        category: contrast(color('[data-category-id] strong'), backdropColor),
+        categoryStatus: contrast(color('[data-category-id] span'), backdropColor),
+        abort: contrast(color('.category-bomb-active__exit'), backdropColor),
+        timer: contrast(color('.category-bomb-timer__number'), token('--surface-raised')),
+        passPrompt: Math.min(...bombColors.map((bg) => contrast(color('.category-bomb-button__prompt'), bg))),
+        nextPlayer: Math.min(...bombColors.map((bg) => contrast(color('.category-bomb-current-status'), bg))),
+      }
+    })
+    const { visibleShift, ...textRatios } = ratios
+    expect(visibleShift, `${appearance} flash against the normal surface`).toBeGreaterThan(1.25)
+    for (const [label, ratio] of Object.entries(textRatios)) {
+      expect(ratio, `${appearance} ${label}`).toBeGreaterThanOrEqual(4.5)
+    }
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await expect(backdrop).toHaveCSS('animation-name', 'none')
+    await expect(backdrop).toHaveCSS('opacity', '1')
+    const flashedId = await flash.getAttribute('data-category-id')
+    const nextPassLabel = await bomb.getAttribute('aria-label')
+    const remaining = await timer.getAttribute('aria-label')
+
+    await page.clock.fastForward(1_050)
+    await expect(timer).not.toHaveAttribute('aria-label', remaining!)
+    await expect(flash).toBeVisible()
+    await bomb.click()
+    await expect(bomb).not.toHaveAttribute('aria-label', nextPassLabel!)
+    await expect(flash).not.toHaveAttribute('data-category-id', flashedId!)
+    expect(await bomb.boundingBox()).toEqual(startingBox)
+
+    await page.clock.fastForward(650)
+    await expect(flash).toBeVisible()
+    await page.clock.fastForward(2_000)
+    await expect(flash).toHaveCount(0)
+    await expect(backdrop).toHaveCount(0)
+  })
+}
+
+for (const { label, sound, shuffle, expectedTones } of [
+  { label: 'plays a distinct cue for a category change', sound: true, shuffle: true, expectedTones: 2 },
+  { label: 'plays the ordinary cue for an unchanged category', sound: true, shuffle: false, expectedTones: 1 },
+  { label: 'stays silent for a category change when Sound is off', sound: false, shuffle: true, expectedTones: 0 },
+]) {
+  test(label, async ({ page }) => {
+    await page.addInitScript(() => {
+      const createOscillator = AudioContext.prototype.createOscillator
+      AudioContext.prototype.createOscillator = function () {
+        const oscillator = createOscillator.call(this)
+        const start = oscillator.start.bind(oscillator)
+        oscillator.start = (when) => {
+          const root = document.documentElement
+          root.dataset.tonesStarted = String(Number(root.dataset.tonesStarted ?? '0') + 1)
+          start(when)
+        }
+        return oscillator
+      }
+    })
+    await openCategoryBomb(page, ['Alex', 'Blair', 'Casey'])
+    await page.getByRole('checkbox', { name: /Sound/ }).setChecked(sound)
+    if (shuffle) await page.getByRole('radio', { name: /Give every next player a new category/i }).check()
+    await page.getByRole('button', { name: 'Arrange players' }).click()
+    await armBomb(page)
+    const tonesStarted = async () => Number(await page.locator('html').getAttribute('data-tones-started') ?? '0')
+    const before = await tonesStarted()
+    await page.getByRole('button', { name: /Accept .* answer and pass/ }).click()
+    expect(await tonesStarted() - before).toBe(expectedTones)
+  })
+}
+
+test('short and long shuffled labels fit without moving the bomb in either layout', async ({ page }) => {
+  test.setTimeout(60_000)
+  const firstLabel = 'Things that people unexpectedly discover while reorganizing a very crowded attic'
+  const secondLabel = 'Bridges'
+  await openCategoryBomb(page, ['Alex', 'Blair', 'Casey'])
+  await page.getByRole('button', { name: 'Manage category library' }).click()
+  for (const label of [firstLabel, secondLabel]) {
+    await page.getByRole('textbox', { name: 'New category', exact: true }).fill(label)
+    await page.getByRole('button', { name: 'Add category' }).click()
+    await expect(page.getByRole('checkbox', { name: label })).toBeChecked()
+  }
+  const builtInLabels = await page.locator('[data-surface="category-card"]').filter({ hasText: 'Built in' }).getByRole('checkbox').evaluateAll((checkboxes) => checkboxes.map((checkbox) => checkbox.getAttribute('aria-label')!))
+  for (const label of builtInLabels) {
+    await page.getByRole('checkbox', { name: label, exact: true }).click()
+    await expect(page.getByRole('checkbox', { name: label, exact: true })).not.toBeChecked()
+  }
+  await page.getByRole('button', { name: '← Back to setup' }).click()
+  await page.getByRole('radio', { name: /Give every next player a new category/i }).check()
+  await page.getByRole('radio', { name: 'Number and circle' }).check()
+  await page.getByRole('button', { name: 'Arrange players' }).click()
+  await armBomb(page)
+  const categoryLabel = page.locator('.category-bomb-active__category strong')
+  const newCategory = page.locator('[data-category-id]').filter({ hasText: 'New category' })
+  const bomb = page.getByRole('button', { name: /Accept .* answer and pass/ })
+  const assertStableBomb = async () => {
+    await expect(newCategory).toHaveCount(0)
+    const startingBox = await bomb.boundingBox()
+    expect(startingBox).not.toBeNull()
+    await expect(categoryLabel).toHaveText(new RegExp(`${firstLabel}|${secondLabel}`))
+    for (const pass of [1, 2]) {
+      const previousLabel = await categoryLabel.textContent()
+      await bomb.click()
+      await expect(newCategory).toBeVisible()
+      await expect(categoryLabel).toHaveText(previousLabel === firstLabel ? secondLabel : firstLabel)
+      await expect(categoryLabel).toBeInViewport({ ratio: 1 })
+      expect(await bomb.boundingBox(), `while pass ${pass} flashes`).toEqual(startingBox)
+      await expectBoxesNotToOverlap(page, '.category-bomb-active__category strong, .category-bomb-active__exit, .category-bomb-timer, .category-bomb-button, .category-bomb-foul')
+      await page.clock.fastForward(1_700)
+      await expect(newCategory).toHaveCount(0)
+      expect(await bomb.boundingBox(), `after pass ${pass} settles`).toEqual(startingBox)
+    }
+  }
+  const viewports = [{ width: 390, height: 844 }, { width: 667, height: 375 }]
+  for (const viewport of viewports) {
+    await page.setViewportSize(viewport)
+    await assertStableBomb()
+  }
+
+  await page.getByRole('button', { name: 'Abort game' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Abort game' }).click()
+  await page.getByRole('button', { name: 'Create new session' }).click()
+  await page.getByLabel('Session name').fill('Large Bomb Crew')
+  await page.getByRole('button', { name: 'Set up session' }).click()
+  for (let index = 3; index < 13; index += 1) await page.getByRole('button', { name: 'Add player' }).click()
+  for (let index = 0; index < 13; index += 1) await page.getByLabel(`Player ${index + 1} name`).fill(`Player ${index + 1}`)
+  await page.getByRole('checkbox', { name: /Sound/ }).uncheck()
+  await page.getByRole('checkbox', { name: /Haptics/ }).uncheck()
+  await page.getByRole('radio', { name: /Give every next player a new category/i }).check()
+  await page.getByRole('radio', { name: 'Number and circle' }).check()
+  await page.getByRole('button', { name: 'Start large-group game' }).click()
+  await armBomb(page)
+  for (const viewport of viewports) {
+    await page.setViewportSize(viewport)
+    await assertStableBomb()
+  }
+})
+
 test('13-player game shows only the current name and no arrow board', async ({ page }) => {
   const names = Array.from({ length: 13 }, (_, index) => `Player ${index + 1}`)
   await openCategoryBomb(page, names)
@@ -153,7 +353,7 @@ test('twelve maximum-length names remain separated in portrait and landscape', a
     await expect(page.locator('.category-bomb-active__category span')).toBeInViewport()
     await expect(page.locator('.category-bomb-active__category strong')).toBeInViewport()
     await expectBoxesNotToOverlap(page, '[data-testid="category-bomb-active-seat"]')
-    await expectBoxesNotToOverlap(page, '[data-testid="category-bomb-active-seat"], .category-bomb-button, .category-bomb-foul, .category-bomb-active__category, .category-bomb-timer')
+    await expectBoxesNotToOverlap(page, '[data-testid="category-bomb-active-seat"], .category-bomb-button, .category-bomb-foul, .category-bomb-active__category strong, .category-bomb-timer')
     const controlsFit = await page.locator('.category-bomb-active').evaluate((root) => {
       const viewportWidth = window.innerWidth
       const viewportHeight = window.innerHeight

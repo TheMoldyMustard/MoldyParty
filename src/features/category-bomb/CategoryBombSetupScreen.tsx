@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { deriveCategoryBombDisplayMode, validateCategoryBombSettings, type CategoryBombTimerDisplay, type CategoryBombTurnPolicy } from '../../domain/categoryBomb'
+import { deriveCategoryBombDisplayMode, validateCategoryBombSettings, type CategoryBombCategoryChangeMode, type CategoryBombTimerDisplay, type CategoryBombTurnPolicy } from '../../domain/categoryBomb'
 import { builtInCategoryBombCategories, type CategoryBombCategory, type CategoryBombPrompt } from '../../domain/categoryBombCategories'
 import { categoryBombStore, DEFAULT_CATEGORY_BOMB_PASS_TIME_BONUS } from '../../store/categoryBombStore'
 import { appStore } from '../../store/appStore'
@@ -15,6 +15,8 @@ export interface CategoryBombSetupDraft {
   timerDisplay: CategoryBombTimerDisplay
   fuseMinSeconds: number
   fuseMaxSeconds: number
+  categoryChangeMode: CategoryBombCategoryChangeMode
+  categoryChangeChancePercent: number
   categoryPool: CategoryBombPrompt[]
 }
 
@@ -28,6 +30,8 @@ interface CategoryBombSetupScreenProps {
   initialTimerDisplay?: CategoryBombTimerDisplay
   initialFuseMinSeconds?: number
   initialFuseMaxSeconds?: number
+  initialCategoryChangeMode?: CategoryBombCategoryChangeMode
+  initialCategoryChangeChancePercent?: number
   initialCategoryPool?: CategoryBombPrompt[]
   playerRemovalLocked?: boolean
   categoryRepository?: CategoryBombCategoryRepository
@@ -44,6 +48,8 @@ export default function CategoryBombSetupScreen({
   initialTimerDisplay = 'hidden',
   initialFuseMinSeconds = 60,
   initialFuseMaxSeconds = 120,
+  initialCategoryChangeMode = 'off',
+  initialCategoryChangeChancePercent = 50,
   initialCategoryPool,
   playerRemovalLocked = false,
   categoryRepository = categoryBombCategoryRepository,
@@ -57,6 +63,8 @@ export default function CategoryBombSetupScreen({
   const [timerDisplay, setTimerDisplay] = useState<CategoryBombTimerDisplay>(initialTimerDisplay)
   const [fuseMinSeconds, setFuseMinSeconds] = useState(String(initialFuseMinSeconds))
   const [fuseMaxSeconds, setFuseMaxSeconds] = useState(String(initialFuseMaxSeconds))
+  const [categoryChangeMode, setCategoryChangeMode] = useState<CategoryBombCategoryChangeMode>(initialCategoryChangeMode)
+  const [categoryChangeChancePercent, setCategoryChangeChancePercent] = useState(String(initialCategoryChangeChancePercent))
   const [errors, setErrors] = useState<string[]>([])
   const initialCategoryPoolRef = useRef(initialCategoryPool)
   const enabledCategoryIdsRef = useRef(new Set(initialCategoryPool?.map((category) => category.id) ?? builtInCategoryBombCategories.map((category) => category.id)))
@@ -119,6 +127,11 @@ export default function CategoryBombSetupScreen({
       : enteredMaxMs
     const enteredFuseMinSeconds = fuseMinSeconds.trim() === '' ? Number.NaN : Number(fuseMinSeconds)
     const enteredFuseMaxSeconds = fuseMaxSeconds.trim() === '' ? Number.NaN : Number(fuseMaxSeconds)
+    const enteredCategoryChangeChancePercent = categoryChangeChancePercent.trim() === '' ? Number.NaN : Number(categoryChangeChancePercent)
+    const retainedCategoryChangeChancePercent = categoryChangeMode !== 'chance'
+      && (!Number.isInteger(enteredCategoryChangeChancePercent) || enteredCategoryChangeChancePercent < 1 || enteredCategoryChangeChancePercent > 99)
+      ? 50
+      : enteredCategoryChangeChancePercent
     const settings = {
       turnPolicy,
       passTimeBonusEnabled,
@@ -127,12 +140,15 @@ export default function CategoryBombSetupScreen({
       timerDisplay,
       fuseMinSeconds: enteredFuseMinSeconds,
       fuseMaxSeconds: enteredFuseMaxSeconds,
+      categoryChangeMode,
+      categoryChangeChancePercent: retainedCategoryChangeChancePercent,
       players: names.map((name, index) => ({ id: `category-player-${index + 1}`, name, seat: null })),
     }
     const categoryPool = categories.filter((category) => enabledCategoryIdsRef.current.has(category.id)).map(({ id, label }) => ({ id, label }))
     const nextErrors = [
       ...validateCategoryBombSettings(settings),
       ...(categoryPool.length === 0 ? ['Choose at least one category.'] : []),
+      ...(categoryChangeMode !== 'off' && categoryPool.length < 2 ? ['Category Shuffle needs at least two enabled categories.'] : []),
     ]
     setErrors(nextErrors)
     if (nextErrors.length > 0) return
@@ -144,7 +160,10 @@ export default function CategoryBombSetupScreen({
       display: timerDisplay,
       minSeconds: enteredFuseMinSeconds,
       maxSeconds: enteredFuseMaxSeconds,
-    }, categoryPool)
+    }, categoryPool, {
+      mode: categoryChangeMode,
+      chancePercent: retainedCategoryChangeChancePercent,
+    })
     appStore.getState().setActiveGame('category-bomb')
   }
 
@@ -179,6 +198,8 @@ export default function CategoryBombSetupScreen({
         timerDisplay,
         fuseMinSeconds: Number(fuseMinSeconds),
         fuseMaxSeconds: Number(fuseMaxSeconds),
+        categoryChangeMode,
+        categoryChangeChancePercent: Number(categoryChangeChancePercent),
         categoryPool: categories.filter((category) => enabledCategoryIdsRef.current.has(category.id)).map(({ id, label }) => ({ id, label })),
       })}>Manage category library</button>}</div>
       <p className="muted">Each new bomb randomly picks from the enabled categories.</p>
@@ -212,6 +233,14 @@ export default function CategoryBombSetupScreen({
       <fieldset className="rule-group" data-surface="rule-card"><legend>Picking players</legend>
         <label className="switch-row" data-selected={turnPolicy === 'fair-cycle'}><span><strong>Fair cycle</strong><small>Everyone plays once before the list reshuffles</small></span><input type="radio" name="category-turn-policy" checked={turnPolicy === 'fair-cycle'} onChange={() => setTurnPolicy('fair-cycle')} /></label>
         <label className="switch-row" data-selected={turnPolicy === 'chaos'}><span><strong>Chaos</strong><small>Anyone except the current player may be next</small></span><input type="radio" name="category-turn-policy" checked={turnPolicy === 'chaos'} onChange={() => setTurnPolicy('chaos')} /></label>
+      </fieldset>
+      <fieldset className="rule-group" data-surface="rule-card"><legend>Category Shuffle</legend>
+        <p className="muted">Choose whether a valid pass can give the next player a different category.</p>
+        <label className="switch-row" data-selected={categoryChangeMode === 'off'}><span><strong>Off</strong><small>One category for the whole bomb</small></span><input type="radio" name="category-change-mode" checked={categoryChangeMode === 'off'} onChange={() => setCategoryChangeMode('off')} /></label>
+        <label className="switch-row" data-selected={categoryChangeMode === 'chance'}><span><strong>Chance</strong><small>Sometimes change after a valid answer</small></span><input type="radio" name="category-change-mode" checked={categoryChangeMode === 'chance'} onChange={() => setCategoryChangeMode('chance')} /></label>
+        {categoryChangeMode === 'chance' && <label>Change chance (%)<input aria-label="Change chance (%)" type="number" min="1" max="99" step="1" value={categoryChangeChancePercent} onChange={(event) => setCategoryChangeChancePercent(event.target.value)} /></label>}
+        <label className="switch-row" data-selected={categoryChangeMode === 'always'}><span><strong>Every pass</strong><small>Give every next player a new category</small></span><input type="radio" name="category-change-mode" checked={categoryChangeMode === 'always'} onChange={() => setCategoryChangeMode('always')} /></label>
+        {categoryChangeMode !== 'off' && <p className="muted">Requires at least two enabled categories.</p>}
       </fieldset>
       <fieldset className="rule-group" data-surface="rule-card"><legend>Bomb timer</legend>
         <p className="muted">Choose how much of the random fuse players can see.</p>
