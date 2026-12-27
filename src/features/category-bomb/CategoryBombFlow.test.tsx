@@ -169,6 +169,30 @@ describe('Category Bomb flow', () => {
     expect(screen.getByText(/Final category:/)).toHaveTextContent('Final category: Second category')
   })
 
+  it('expires on schedule when a category flash is still visible', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(1_000)
+    categoryBombStore.getState().startSetup(
+      names(3),
+      'fair-cycle',
+      undefined,
+      { display: 'number', minSeconds: 1, maxSeconds: 1 },
+      [{ id: 'first', label: 'First category' }, { id: 'second', label: 'Second category' }],
+      { mode: 'always', chancePercent: 50 },
+    )
+    categoryBombStore.getState().arm(Date.now())
+    render(<CategoryBombGame onExit={() => undefined} onSetup={() => undefined} />)
+
+    act(() => vi.advanceTimersByTime(600))
+    fireEvent.click(screen.getByRole('button', { name: /accept .* answer and pass/i }))
+    expect(screen.getByText('New category')).toBeVisible()
+    expect(screen.getByRole('timer')).toHaveAttribute('aria-label', '1 second remaining')
+
+    act(() => vi.advanceTimersByTime(400))
+    expect(screen.getByRole('heading', { name: /got exploded!/i })).toBeVisible()
+    expect(screen.queryByText('New category')).not.toBeInTheDocument()
+  })
+
   it('updates a visible timer from the deadline and reflects a pass-time extension', async () => {
     vi.useFakeTimers()
     vi.setSystemTime(1_000)

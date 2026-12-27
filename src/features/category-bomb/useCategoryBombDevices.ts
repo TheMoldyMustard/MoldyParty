@@ -6,7 +6,7 @@ import { createWakeLockManager, type WakeLockLike } from '../charades/wakeLock'
 export interface CategoryBombDeviceController {
   start(): Promise<void>
   playCountdown(second: number): void
-  playAccept(): void
+  playAccept(categoryChanged: boolean): void
   playExplosion(): void
   stop(): Promise<void>
 }
@@ -38,8 +38,10 @@ export function useCategoryBombDevices(): CategoryBombDeviceController {
       playCountdown(second) {
         audio.playCountdown(second)
       },
-      playAccept() {
-        audio.play('bomb-accept')
+      playAccept(categoryChanged) {
+        if (settings.current.soundEnabled) {
+          audio.play(categoryChanged ? 'bomb-category-change' : 'bomb-accept')
+        }
         if (settings.current.hapticsEnabled) {
           try { navigator.vibrate?.(35) } catch { /* optional API */ }
         }
