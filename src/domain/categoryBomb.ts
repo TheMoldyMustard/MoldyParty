@@ -4,6 +4,7 @@ export type CategoryBombPhase = 'PLACEMENT' | 'READY' | 'ACTIVE' | 'EXPLODED'
 export type CategoryBombTurnPolicy = 'fair-cycle' | 'chaos'
 export type CategoryBombDisplayMode = 'radial' | 'name-only'
 export type CategoryBombTimerDisplay = 'hidden' | 'number' | 'circle' | 'both'
+export type CategoryBombCategoryChangeMode = 'off' | 'chance' | 'always'
 export type CategoryBombExplosionReason = 'timer' | 'foul'
 export type CategoryBombSeat =
   | 'top-left' | 'top-center' | 'top-right'
@@ -26,6 +27,8 @@ export interface CategoryBombSettings {
   timerDisplay: CategoryBombTimerDisplay
   fuseMinSeconds: number
   fuseMaxSeconds: number
+  categoryChangeMode: CategoryBombCategoryChangeMode
+  categoryChangeChancePercent: number
 }
 
 export interface CategoryBombRound {
@@ -35,6 +38,7 @@ export interface CategoryBombRound {
   displayMode: CategoryBombDisplayMode
   categoryId: string
   categoryLabel: string
+  categoryHistory: CategoryBombPrompt[]
   currentPlayerId: string | null
   remainingCyclePlayerIds: string[]
   deadlineMs: number | null
@@ -105,6 +109,8 @@ function normalizeSettings(settings: CategoryBombSettings): CategoryBombSettings
     timerDisplay: settings.timerDisplay,
     fuseMinSeconds: settings.fuseMinSeconds,
     fuseMaxSeconds: settings.fuseMaxSeconds,
+    categoryChangeMode: settings.categoryChangeMode,
+    categoryChangeChancePercent: settings.categoryChangeChancePercent,
     players: settings.players.map((player, index) => ({
       id: player.id,
       name: player.name.trim(),
@@ -129,6 +135,19 @@ function nextPlayer(round: CategoryBombRound, random: () => number): Pick<Catego
     if (queue[0] === round.currentPlayerId && queue.length > 1) queue = [...queue.slice(1), queue[0]]
   }
   return { currentPlayerId: queue[0], remainingCyclePlayerIds: queue.slice(1) }
+}
+
+function nextCategory(
+  round: CategoryBombRound,
+  prompts: CategoryBombPrompt[],
+  random: () => number,
+): CategoryBombPrompt | null {
+  if (round.settings.categoryChangeMode === 'off') return null
+  const choices = prompts.filter((prompt) => prompt.id !== round.categoryId)
+  if (choices.length === 0) return null
+  if (round.settings.categoryChangeMode === 'chance'
+    && clampRandom(random()) * 100 >= round.settings.categoryChangeChancePercent) return null
+  return choices[Math.floor(clampRandom(random()) * choices.length)]
 }
 
 export function deriveCategoryBombDisplayMode(playerCount: number): CategoryBombDisplayMode {
@@ -164,6 +183,13 @@ export function validateCategoryBombSettings(settings: CategoryBombSettings): st
     if (fuseValues.some((value) => !Number.isInteger(value))) errors.push('Fuse time must use whole seconds.')
     if (settings.fuseMinSeconds > settings.fuseMaxSeconds) errors.push('Minimum fuse time cannot exceed maximum.')
   }
+  if (!['off', 'chance', 'always'].includes(settings.categoryChangeMode)) errors.push('Choose a valid Category Shuffle mode.')
+  if (!Number.isFinite(settings.categoryChangeChancePercent)) {
+    errors.push('Category Shuffle chance must be a finite number.')
+  } else {
+    if (settings.categoryChangeChancePercent < 1 || settings.categoryChangeChancePercent > 99) errors.push('Category Shuffle chance must stay between 1 and 99 percent.')
+    if (!Number.isInteger(settings.categoryChangeChancePercent)) errors.push('Category Shuffle chance must use a whole percent.')
+  }
   return errors
 }
 
@@ -197,6 +223,7 @@ export function createCategoryBombRound(
     displayMode,
     categoryId: category.id,
     categoryLabel: category.label,
+    categoryHistory: [{ id: category.id, label: category.label }],
     currentPlayerId: null,
     remainingCyclePlayerIds: [],
     deadlineMs: null,
@@ -264,6 +291,7 @@ export function acceptCategoryBombAnswer(
   actionToken: number,
   now = Date.now(),
   random: () => number = Math.random,
+  prompts: CategoryBombPrompt[] = [],
 ): CategoryBombRound {
   const current = syncCategoryBombClock(round, now)
   if (current !== round || round.phase !== 'ACTIVE' || round.deadlineMs === null || !round.currentPlayerId || actionToken !== round.actionToken) return current
@@ -271,6 +299,7 @@ export function acceptCategoryBombAnswer(
   const sampledBonus = sampleCategoryBombPassBonusMs(round.settings, random)
   const extension = Math.min(sampledBonus, Math.max(0, 15_000 - round.extensionGrantedMs))
   const next = nextPlayer(round, random)
+  const category = nextCategory(round, prompts, random)
   return {
     ...round,
     ...next,
@@ -279,6 +308,9 @@ export function acceptCategoryBombAnswer(
     extensionGrantedMs: round.extensionGrantedMs + extension,
     lastAppliedPassBonusMs: extension,
     actionToken: round.actionToken + 1,
+    categoryId: category?.id ?? round.categoryId,
+    categoryLabel: category?.label ?? round.categoryLabel,
+    categoryHistory: category ? [...round.categoryHistory, { id: category.id, label: category.label }] : round.categoryHistory,
   }
 }
 
@@ -307,6 +339,7 @@ export function replayCategoryBombRound(
     phase: round.displayMode === 'radial' ? 'PLACEMENT' : 'READY',
     categoryId: category.id,
     categoryLabel: category.label,
+    categoryHistory: [{ id: category.id, label: category.label }],
     currentPlayerId: null,
     remainingCyclePlayerIds: [],
     deadlineMs: null,

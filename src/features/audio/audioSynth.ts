@@ -1,6 +1,6 @@
 export type AudioCue =
   | 'correct' | 'pass' | 'yes' | 'no' | 'maybe' | 'foul' | 'tick'
-  | 'bomb-accept' | 'explode'
+  | 'bomb-accept' | 'bomb-category-change' | 'explode'
   | 'round-start' | 'handoff' | 'discussion-start'
   | 'voting-start' | 'vote-locked' | 'round-result'
   | 'roulette-start' | 'roulette-tick' | 'roulette-winner'
@@ -60,6 +60,10 @@ const cueConfig: Record<AudioCue, CueStep[]> = {
   foul: [{ offset: 0, frequency: 130, duration: 0.22, type: 'square' }],
   tick: [{ offset: 0, frequency: 1_050, duration: 0.04, type: 'sine', peakGain: 0.1 }],
   'bomb-accept': [{ offset: 0, frequency: 620, duration: 0.08, type: 'triangle' }],
+  'bomb-category-change': [
+    { offset: 0, frequency: 510, duration: 0.07, type: 'triangle', peakGain: 0.1 },
+    { offset: 0.065, frequency: 790, duration: 0.13, type: 'sine', peakGain: 0.13 },
+  ],
   explode: [{ offset: 0, frequency: 95, duration: 0.42, type: 'sawtooth' }],
   'round-start': [
     { offset: 0, frequency: 330, duration: 0.1, type: 'triangle' },
